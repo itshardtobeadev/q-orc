@@ -1,11 +1,12 @@
-# Modelo de documentação de requisitos e projeto — MPS
+# q-orc — Métodos e Projeto de Software
 
-Modelo de repositório para a disciplina **Métodos e Projeto de Software** (UFPB · Centro de Informática).
-Ele substitui o antigo *Modelo de Documento de Requisitos* (.docx) por uma documentação **versionada em Git** e orientada a especificações (*spec-driven*), usando o [OpenSpec](https://github.com/Fission-AI/OpenSpec).
+O q-orc é um projeto de orquestração de programas quânticos para a disciplina de Métodos e Projeto de Software da UFPB.
+
+O repositório segue o modelo de documentação versionada em Git adotado pela disciplina e usa o [OpenSpec](https://github.com/Fission-AI/OpenSpec).
 
 **Prazos e o que entregar em cada sprint: [`docs/00-entregas.md`](docs/00-entregas.md).** Regras de branches, commits, PRs e código: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-O repositório já vem preenchido com um **exemplo fictício**, o *ReservaCI* (reserva de salas do CI), para mostrar o nível de detalhe esperado. Substitua pelo seu sistema.
+> **Material provisório do template.** As referências ao ReservaCI, incluindo a documentação, as especificações e a change `notificar-por-email`, são exemplos fictícios do professor. Esses artefatos serão substituídos pela documentação e pelas especificações do q-orc na primeira etapa de análise.
 
 ---
 
@@ -180,7 +181,7 @@ O checklist **por data** está em [`docs/00-entregas.md`](docs/00-entregas.md). 
 
 ## 7. Equipe
 
-**Sistema:** <nome do sistema>
+**Sistema:** q-orc
 
 | Integrante | Matrícula | GitHub |
 |---|---|---|
