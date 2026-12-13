@@ -1,0 +1,33 @@
+@startuml
+left to right direction
+
+class InterfaceDeUsuarios <<boundary>>
+class InterfaceDeAcesso <<boundary>>
+class InterfaceDeInicializacao <<boundary>>
+
+class CadastroDeUsuario <<control>>
+class ListagemDeUsuarios <<control>>
+class Autenticacao <<control>>
+class EncerramentoDeSessao <<control>>
+class InicializacaoDeAdministrador <<control>>
+
+class Usuario <<entity>>
+class Sessao <<entity>>
+
+InterfaceDeUsuarios ..> CadastroDeUsuario
+InterfaceDeUsuarios ..> ListagemDeUsuarios
+InterfaceDeAcesso ..> Autenticacao
+InterfaceDeAcesso ..> EncerramentoDeSessao
+InterfaceDeInicializacao ..> InicializacaoDeAdministrador
+
+CadastroDeUsuario ..> Usuario
+CadastroDeUsuario ..> Sessao
+ListagemDeUsuarios ..> Usuario
+ListagemDeUsuarios ..> Sessao
+Autenticacao ..> Usuario
+Autenticacao ..> Sessao
+EncerramentoDeSessao ..> Sessao
+InicializacaoDeAdministrador ..> Usuario
+
+Sessao "0..*" --> "1" Usuario : conta
+@enduml
