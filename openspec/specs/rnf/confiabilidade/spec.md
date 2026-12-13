@@ -1,38 +1,23 @@
 # rnf/confiabilidade Specification
 
 ## Purpose
-Requisitos não funcionais de integridade dos dados e disponibilidade do serviço.
+Preservar as contas já gravadas quando operações sobre o armazenamento permanente falham.
 
 ## Requirements
 
-### Requirement: NF-CON-01 — Sem reservas sobrepostas
-O sistema NÃO DEVE permitir duas reservas pendentes ou confirmadas para a mesma sala com horários sobrepostos, mesmo sob solicitações simultâneas.
+### Requirement: NF-CON-01 — Tratar falhas de armazenamento
+
+O sistema DEVE tratar falhas de leitura ou gravação no armazenamento permanente, informar que a operação falhou e preservar as contas gravadas antes da falha.
 
 **Prioridade:** Essencial
-**Casos de uso:** UC01, UC07
+**Casos de uso:** UC01, UC02, UC05
 
-#### Scenario: Solicitações concorrentes
-- **GIVEN** dois docentes solicitam a mesma sala e horário no mesmo instante
-- **WHEN** as duas requisições chegam ao servidor
-- **THEN** exatamente uma é registrada e a outra recebe aviso de conflito
+#### Scenario: Falha durante o cadastro
+- **GIVEN** uma conta administrativa e duas contas já gravadas em SQLite e uma falha de gravação
+- **WHEN** um administrador tenta cadastrar outra conta e o armazenamento volta a funcionar
+- **THEN** a operação reporta 1 erro, deixa 0 novos cadastros e preserva as 3 contas já gravadas
 
-### Requirement: NF-CON-02 — Disponibilidade em horário letivo
-O sistema DEVE estar disponível 99% do tempo entre 07h e 22h nos dias letivos.
-
-**Prioridade:** Importante
-
-#### Scenario: Medição mensal
-- **GIVEN** o monitoramento registra a disponibilidade a cada minuto
-- **WHEN** o relatório mensal é gerado
-- **THEN** a disponibilidade no horário letivo é de pelo menos 99%
-
-### Requirement: NF-CON-03 — Falha de armazenamento tratada
-O sistema NÃO DEVE encerrar nem perder os dados já gravados quando o armazenamento permanente falhar (arquivo inacessível, banco fora do ar); DEVE informar ao usuário que a operação não foi concluída.
-
-**Prioridade:** Essencial
-**Casos de uso:** UC08
-
-#### Scenario: Arquivo de dados sem permissão de escrita
-- **GIVEN** o sistema usa armazenamento em arquivo e o arquivo está sem permissão de escrita
-- **WHEN** a Secretaria cadastra um usuário válido
-- **THEN** o sistema informa "Não foi possível salvar o usuário" e continua em execução
+#### Scenario: Falha durante a listagem
+- **GIVEN** uma sessão administrativa ativa e o armazenamento SQLite indisponível para leitura
+- **WHEN** o administrador solicita a listagem de contas
+- **THEN** a operação reporta 1 erro de leitura e produz 0 listagens de sucesso

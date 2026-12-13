@@ -1,64 +1,44 @@
 # Elicitação de requisitos
 
-> Seção 4 do modelo. Para cada técnica, registre **por que** foi escolhida e **quando, onde e com quem** foi aplicada.
-> Anexos (roteiros, respostas, fotos) ficam em `docs/03-elicitacao/anexos/`.
-> **Exemplo fictício.**
-
-## 4.1 Entrevista semiestruturada com a Secretaria
+## 4.1 Análise documental
 
 | Campo | Registro |
 |---|---|
-| Data e horário | 10/03/2026, 10h–11h |
-| Local | Secretaria do CI, sala 101 |
-| Participantes | Ana (técnica, Secretaria), Bruno (técnico, Secretaria); equipe: Carla, Diego |
-| Roteiro | `anexos/roteiro-entrevista-secretaria.md` |
+| Data | 13/12/2026 (UTC) |
+| Ambiente | Consulta remota ao repositório da disciplina e à documentação oficial de AWS IAM, OWASP, Qiskit e Amazon Braket |
+| Responsável | Miguel Lisboa, responsável pelo projeto |
+| Registro | [Fontes e achados](03-elicitacao/anexos/analise-documental.md) |
 
-**Por que esta técnica:** a Secretaria é o cliente e conhece as regras informais (antecedência, prioridades entre finalidades), que não estão escritas em nenhum documento.
+A análise documental serviu para separar as exigências da primeira entrega das decisões do q-orc. Foram lidos o cronograma, o modelo de requisito e as políticas de senha. Em seguida, as APIs e a documentação das duas bibliotecas orientaram a escolha dos circuitos e dos dados a observar no experimento.
 
-**Principais achados:**
-- Reservas pedidas com menos de 24 h são tratadas por telefone → RF03, cenário "Antecedência mínima".
-- Recusas acontecem principalmente por manutenção de laboratório → RF04.
-- No início do período, "metade da manhã" vai em responder e-mails de disponibilidade → P3, RF02.
+O cronograma exige cadastro, listagem, validações e persistência selecionável. A análise também confirmou quais símbolos entram na regra de senha e apontou que os simuladores fornecem resultados com contratos próprios.
 
-## 4.2 Questionário com docentes
+## 4.2 Prototipação exploratória
 
 | Campo | Registro |
 |---|---|
-| Período de coleta | 12/03/2026 a 19/03/2026 |
-| Meio | Formulário on-line enviado pela lista de docentes do CI |
-| Participantes | 23 respostas de ~60 docentes |
-| Instrumento e respostas | `anexos/questionario-docentes.csv` |
+| Data | 13/12/2026 (UTC) |
+| Ambiente | Terminal Linux x86-64, Python em ambiente virtual isolado, simulação em CPU |
+| Responsável | Miguel Lisboa, responsável pelo projeto |
+| Registro | [Procedimento e resultados](03-elicitacao/anexos/prototipacao-exploratoria.md) |
 
-**Por que esta técnica:** os docentes são muitos e têm agenda difícil; o questionário permite quantificar problemas levantados na entrevista.
+O experimento conferiu o que cada simulador devolve para circuitos equivalentes. Foram submetidos dois circuitos de dois qubits por simulador, com 128 shots por circuito e medições explícitas. Também foi testada a construção de um circuito com índice inválido em cada biblioteca.
 
-**Principais achados:**
-- 19/23 perguntam à Secretaria antes de pedir uma sala → P2, RF02.
-- 17/23 já descobriram uma recusa só ao chegar na sala → P4, change `notificar-por-email`.
-- 11/23 usariam reserva semanal fixa → RF06 (Desejável).
+Ao inverter um único qubit, os simuladores devolveram chaves de contagem em ordens diferentes. A inversão dos qubits nos dois casos de teste permitiu associar cada caractere ao qubit medido. As duas bibliotecas também rejeitaram os índices inválidos.
 
-## 4.3 Análise de documentos
+A execução e a coleta de resultados ocorreram em terminal com assistência automatizada, sem participantes externos. A aceitação da prototipação como segunda técnica permanece pendente de confirmação pelo professor.
 
-| Campo | Registro |
-|---|---|
-| Data | 20/03/2026 |
-| Documentos | Planilha "Reservas 2026.1"; Resolução de uso dos laboratórios |
-| Responsável | Diego |
+## 4.3 Considerações finais
 
-**Por que esta técnica:** a planilha mostra os dados reais (quantas reservas, quantos conflitos) e a resolução define regras obrigatórias.
-
-**Principais achados:**
-- 412 reservas e 14 conflitos em 2026.1 → P1, NF-CON-01.
-- A resolução exige registro de quem autorizou o uso do laboratório → NF-SEG-02.
-
-## 4.4 Considerações finais
-
-As três técnicas se complementaram: a entrevista revelou regras, o questionário mediu a dor dos docentes e a análise de documentos deu números para priorizar. Faltou observar a Secretaria no pico de início de período (técnica de observação), o que fica para a próxima iteração.
+As fontes da disciplina definem o núcleo a especificar na primeira entrega. O experimento delimitou o que uma futura integração de simuladores terá de normalizar. Os resultados técnicos não medem usabilidade nem validam necessidades com usuários.
 
 ### Rastreabilidade problema → requisito
 
-| Problema | Requisitos |
+| Problema | Requisitos ou escopo relacionados |
 |---|---|
-| P1 | RF03, NF-CON-01 |
-| P2 | RF02, NF-USA-01 |
-| P3 | RF02, RF04 |
-| P4 | RF08 (change `notificar-por-email`) |
+| P1 — Atribuição e restrição de operações administrativas | RF01, RF04, RF05, RF06, RF07 e NF-USA-01 |
+| P2 — Tratamento de credenciais | RF02, RF03, RF05 e NF-SEG-01 |
+| P3 — Escolha de armazenamento e tratamento de falhas | NF-CON-01 e NF-MAN-01 |
+| P4 — Diferenças no resultado dos simuladores | [Visão geral, §2.3](01-visao.md#23-visão-geral-do-sistema) e [prototipação exploratória](03-elicitacao/anexos/prototipacao-exploratoria.md) |
+
+Os IDs apontam para as [especificações do q-orc](../openspec/specs/).
