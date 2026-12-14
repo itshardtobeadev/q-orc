@@ -4,7 +4,7 @@
 
 ### 1.1 Propósito deste repositório
 
-O q-orc é um framework de orquestração para programas quânticos. A aplicação cliente descreve o trabalho, e o framework coordena a escolha dos recursos, a execução das tarefas e a coleta dos resultados. A interface de linha de comando (CLI) expõe as operações desse mesmo núcleo.
+O q-orc é um framework em desenvolvimento para orquestrar programas em computadores quânticos. A aplicação cliente descreverá o trabalho pela API do serviço, e o framework coordenará a escolha dos recursos, a execução das tarefas e a coleta dos resultados. A CLI da primeira entrega expõe as operações de gerenciamento de usuários.
 
 ### 1.2 Organização
 
@@ -38,9 +38,9 @@ Quem executa o mesmo trabalho em mais de um simulador precisa lidar com APIs, es
 
 ### 2.3 Visão geral do sistema
 
-O q-orc permitirá cadastrar e listar contas, autenticar usuários e restringir operações por papel. Um usuário poderá definir workflows com tarefas e dependências, submeter jobs, acompanhar estados e recuperar resultados. Um escalonador escolherá recursos compatíveis. O acesso aos workflows e aos jobs será limitado a seu proprietário, conforme as permissões do sistema.
+A primeira entrega permite cadastrar e listar contas, autenticar usuários, restringir operações por papel e registrar eventos de acesso. Nas próximas etapas, um usuário poderá definir workflows com tarefas e dependências, submeter jobs, acompanhar estados e recuperar resultados. Um escalonador escolherá recursos compatíveis. O acesso aos workflows e aos jobs será limitado a seu proprietário, conforme as permissões do sistema.
 
-A versão inicial usará backends de simulação local. O framework terá contratos para extensões de backend e de política de escalonamento. O escopo inicial cobre circuitos executados em recursos locais e dependências clássicas entre tarefas. Acesso a QPUs remotas, comunicação quântica entre QPUs, execução distribuída de estados, circuit cutting e computação quântica cega ou verificável ficam fora da primeira versão.
+As primeiras integrações de execução usarão backends de simulação local para verificar circuitos e dependências clássicas entre tarefas. O framework terá contratos para estender os backends e as políticas de escalonamento. A integração a QPUs remotas faz parte do objetivo de longo prazo. Comunicação quântica entre QPUs, execução distribuída de estados, circuit cutting e computação quântica cega ou verificável ficam fora do escopo inicial.
 
 O núcleo especificado em detalhe nesta etapa é o gerenciamento de usuários, conforme a primeira entrega do cronograma. As demais capacidades orientam o produto e serão detalhadas nas etapas previstas.
 
@@ -55,7 +55,7 @@ O operador da instalação inicia explicitamente a primeira conta administrativa
 
 ### 2.5 Suposições e restrições gerais
 
-- A primeira versão roda localmente, com interface de linha de comando e backends de simulação. O cliente usa o mesmo núcleo pela CLI ou pela API Python.
+- A primeira entrega é operada localmente pela CLI. A API HTTP é a interface pública planejada para aplicações remotas. A CLI e o SDK poderão usar essa API para acessar o mesmo núcleo de negócio.
 - Na primeira entrega, o armazenamento pode ser escolhido entre RAM e SQLite ao iniciar. Em RAM, os registros se perdem ao encerrar o processo.
 - Login e senha seguem as regras do [cronograma](00-entregas.md). A senha deve ficar protegida desde o primeiro armazenamento.
 - O projeto assume que o operador pode executar o procedimento inicial e proteger o ambiente local. A aceitação acadêmica do trabalho individual e da prototipação exploratória segue pendente de confirmação.
