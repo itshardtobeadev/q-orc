@@ -4,6 +4,7 @@ import warnings
 from getpass import GetPassWarning, getpass
 
 from qorc.business.control.usuarios import ControleUsuarios
+from qorc.business.model.credenciais import LoginInvalido, SenhaInvalida
 from qorc.business.model.usuario import Papel
 from qorc.infra.usuarios_ram import ColecaoUsuariosRAM
 
@@ -48,6 +49,9 @@ def _cadastrar(controle):
 
     try:
         controle.cadastrar(login, senha, papel_informado or Papel.USER)
+    except (LoginInvalido, SenhaInvalida) as erro:
+        print(f"Cadastro recusado: {erro}.")
+        return
     except ValueError:
         print("Cadastro recusado; confira login, senha e papel.")
         return

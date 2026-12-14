@@ -63,3 +63,15 @@ def deve_encerrar_sem_traceback_quando_entrada_termina(monkeypatch, capsys):
     saida = capsys.readouterr().out
     assert "Operação encerrada." in saida
     assert "Traceback" not in saida
+
+
+def deve_exibir_diagnostico_tipado_sem_refletir_a_senha(monkeypatch, capsys):
+    respostas = iter(["1", "ana²", "", "0"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": "SenhaSegura1!")
+
+    cli.main()
+
+    saida = capsys.readouterr().out
+    assert "login não pode conter números" in saida
+    assert "SenhaSegura1!" not in saida
