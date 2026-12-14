@@ -2,9 +2,10 @@ import pytest
 
 from qorc.business.control.usuarios import ControleUsuarios
 from qorc.business.model.erros import FalhaArmazenamento, LoginDuplicado
-from qorc.business.model.usuario import Papel, Usuario
+from qorc.business.model.usuario import DadosCadastro, Papel, Usuario
 from qorc.infra.usuarios_ram import ColecaoUsuariosRAM
 from qorc.infra.usuarios_sqlite import ColecaoUsuariosSQLite
+from tests.apoio_usuarios import criar_contexto_administrativo
 
 
 @pytest.fixture(params=["ram", "sqlite"])
@@ -15,38 +16,37 @@ def colecao(request, tmp_path):
 
 
 def deve_implementar_contrato_de_cadastro_e_listagem(colecao):
-    controle = ControleUsuarios(colecao.obter_todos, colecao.adicionar)
+    autenticacao, controle, token = criar_contexto_administrativo(colecao)
 
-    controle.cadastrar("ana", "SenhaSegura1!")
+    controle.cadastrar(token, DadosCadastro("ana", "SenhaSegura1!"))
     usuarios = colecao.obter_todos()
 
-    assert len(usuarios) == 1
-    assert usuarios[0].login == "ana"
-    assert usuarios[0].papel.value == "USER"
-    assert "SenhaSegura1!" not in usuarios[0].hash_senha
+    assert len(usuarios) == 2
+    ana = colecao.buscar_por_login("ana")
+    assert ana.papel.value == "USER"
+    assert "SenhaSegura1!" not in ana.hash_senha
 
 
 def deve_recusar_login_duplicado_na_sqlite(tmp_path):
     colecao = ColecaoUsuariosSQLite(tmp_path / "usuarios.db")
-    controle = ControleUsuarios(colecao.obter_todos, colecao.adicionar)
-    controle.cadastrar("ana", "SenhaSegura1!")
+    _, controle, token = criar_contexto_administrativo(colecao)
+    controle.cadastrar(token, DadosCadastro("ana", "SenhaSegura1!"))
 
     with pytest.raises(LoginDuplicado, match="login já está em uso"):
-        controle.cadastrar("ana", "OutraSenha2@")
+        controle.cadastrar(token, DadosCadastro("ana", "OutraSenha2@"))
 
-    assert len(colecao.obter_todos()) == 1
+    assert len(colecao.obter_todos()) == 2
 
 
 def deve_recuperar_usuarios_ao_reabrir_banco(tmp_path):
     caminho = tmp_path / "usuarios.db"
     primeira = ColecaoUsuariosSQLite(caminho)
-    ControleUsuarios(primeira.obter_todos, primeira.adicionar).cadastrar(
-        "ana", "SenhaSegura1!"
-    )
+    _, controle, token = criar_contexto_administrativo(primeira)
+    controle.cadastrar(token, DadosCadastro("ana", "SenhaSegura1!"))
 
     reaberta = ColecaoUsuariosSQLite(caminho)
 
-    assert [usuario.login for usuario in reaberta.obter_todos()] == ["ana"]
+    assert [usuario.login for usuario in reaberta.obter_todos()] == ["admin", "ana"]
 
 
 def deve_preservar_contas_quando_trigger_aborta_gravacao(tmp_path):
@@ -54,8 +54,7 @@ def deve_preservar_contas_quando_trigger_aborta_gravacao(tmp_path):
 
     caminho = tmp_path / "usuarios.db"
     colecao = ColecaoUsuariosSQLite(caminho)
-    controle = ControleUsuarios(colecao.obter_todos, colecao.adicionar)
-    controle.cadastrar("ana", "SenhaSegura1!")
+    _, controle, token = criar_contexto_administrativo(colecao)
     with sqlite3.connect(caminho) as conexao:
         conexao.execute(
             "CREATE TRIGGER rejeita_bia BEFORE INSERT ON usuarios "
@@ -63,10 +62,10 @@ def deve_preservar_contas_quando_trigger_aborta_gravacao(tmp_path):
         )
 
     with pytest.raises(FalhaArmazenamento):
-        controle.cadastrar("bia", "OutraSenha2@")
+        controle.cadastrar(token, DadosCadastro("bia", "OutraSenha2@"))
 
     usuarios = colecao.obter_todos()
-    assert [usuario.login for usuario in usuarios] == ["ana"]
+    assert [usuario.login for usuario in usuarios] == ["admin"]
 
 
 def deve_retornar_falha_de_leitura_sem_detalhes_sql(tmp_path):
@@ -91,6 +90,19 @@ def deve_recusar_banco_removido_sem_cria_lo_novamente(tmp_path):
     assert not caminho.exists()
 
 
+def deve_preservar_causa_na_falha_de_bootstrap_sqlite(tmp_path):
+    caminho = tmp_path / "usuarios.db"
+    colecao = ColecaoUsuariosSQLite(caminho)
+    caminho.unlink()
+    usuarios = ControleUsuarios(colecao, lambda _token: None)
+
+    with pytest.raises(FalhaArmazenamento) as erro:
+        usuarios.inicializar_administrador(DadosCadastro("admin", "AdminSegura1!"))
+
+    assert erro.value.__cause__ is not None
+    assert not caminho.exists()
+
+
 def deve_falhar_com_mensagem_segura_no_startup(monkeypatch, capsys, tmp_path):
     from qorc.ui import cli
 
@@ -108,15 +120,18 @@ def deve_continuar_menu_apos_falha_de_leitura(monkeypatch, capsys, tmp_path):
     from qorc.ui import cli
 
     caminho = tmp_path / "usuarios.db"
-    botoes = iter(["2", "0"])
+    colecao = ColecaoUsuariosSQLite(caminho)
+    criar_contexto_administrativo(colecao)
+    botoes = iter(["2", "admin", "AdminSegura1!", "4", "0"])
 
     def entrada(_prompt=""):
         opcao = next(botoes)
-        if opcao == "2":
+        if opcao == "4":
             caminho.unlink()
         return opcao
 
     monkeypatch.setattr("builtins.input", entrada)
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": "AdminSegura1!")
 
     resultado = cli.main(["--sqlite", str(caminho)])
 
@@ -133,22 +148,24 @@ def deve_continuar_menu_apos_falha_de_gravacao(monkeypatch, capsys, tmp_path):
     from qorc.ui import cli
 
     caminho = tmp_path / "usuarios.db"
-    ColecaoUsuariosSQLite(caminho)
+    colecao = ColecaoUsuariosSQLite(caminho)
+    criar_contexto_administrativo(colecao)
     with sqlite3.connect(caminho) as conexao:
         conexao.execute(
             "CREATE TRIGGER rejeita_ana BEFORE INSERT ON usuarios "
             "BEGIN SELECT RAISE(ABORT, 'negado'); END"
         )
-    respostas = iter(["1", "ana", "", "2", "0"])
+    respostas = iter(["2", "admin", "3", "ana", "", "4", "0"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
-    monkeypatch.setattr(cli, "getpass", lambda _prompt="": "SenhaSegura1!")
+    senhas = iter(["AdminSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
 
     resultado = cli.main(["--sqlite", str(caminho)])
 
     saida = capsys.readouterr().out
     assert resultado == 0
     assert saida.count("Falha no armazenamento; operação não concluída.") == 1
-    assert "Nenhum usuário cadastrado." in saida
+    assert "admin | ADMIN" in saida
     assert "SenhaSegura1!" not in saida
     assert "negado" not in saida
 

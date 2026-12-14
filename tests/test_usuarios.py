@@ -5,15 +5,15 @@ import pytest
 from argon2 import PasswordHasher, extract_parameters
 from argon2.low_level import Type
 
-from qorc.business.control.usuarios import ControleUsuarios
 from qorc.business.model.credenciais import LoginInvalido, SenhaInvalida
 from qorc.business.model.usuario import Papel, Usuario
 from qorc.infra.usuarios_ram import ColecaoUsuariosRAM
+from tests.apoio_usuarios import ControleUsuariosDeTeste
 
 
 def criar_controle(colecao=None):
     colecao = colecao or ColecaoUsuariosRAM()
-    return ControleUsuarios(colecao.obter_todos, colecao.adicionar), colecao
+    return ControleUsuariosDeTeste(colecao), colecao
 
 
 def deve_cadastrar_usuario_com_login_tratado_e_papel():
@@ -22,8 +22,7 @@ def deve_cadastrar_usuario_com_login_tratado_e_papel():
     retorno = controle.cadastrar("  Jose\u0301  ", "SenhaSegura1!", Papel.ADMIN)
 
     assert retorno is None
-    assert colecao.obter_todos()[0].login == "José"
-    assert colecao.obter_todos()[0].papel is Papel.ADMIN
+    assert colecao.buscar_por_login("José").papel is Papel.ADMIN
 
 
 def deve_recusar_login_duplicado_apos_trim_e_normalizacao():
@@ -33,7 +32,7 @@ def deve_recusar_login_duplicado_apos_trim_e_normalizacao():
     with pytest.raises(ValueError, match="já está em uso"):
         controle.cadastrar(" Jose\u0301 ", "OutraSenha2@")
 
-    assert len(colecao.obter_todos()) == 1
+    assert len(colecao.obter_todos()) == 2
 
 
 def deve_permitir_login_com_diferenca_de_maiusculas():
@@ -42,7 +41,7 @@ def deve_permitir_login_com_diferenca_de_maiusculas():
 
     controle.cadastrar("Ana", "OutraSenha2@")
 
-    assert len(colecao.obter_todos()) == 2
+    assert len(colecao.obter_todos()) == 3
 
 
 def deve_rejeitar_campos_obrigatorios_vazios():
@@ -51,7 +50,7 @@ def deve_rejeitar_campos_obrigatorios_vazios():
     with pytest.raises(LoginInvalido, match="login é obrigatório"):
         controle.cadastrar("  ", "SenhaSegura1!")
 
-    assert colecao.obter_todos() == ()
+    assert [usuario.login for usuario in colecao.obter_todos()] == ["admin"]
 
 
 def deve_rejeitar_senha_vazia():
@@ -60,7 +59,7 @@ def deve_rejeitar_senha_vazia():
     with pytest.raises(SenhaInvalida, match="senha é obrigatória"):
         controle.cadastrar("ana", "")
 
-    assert colecao.obter_todos() == ()
+    assert [usuario.login for usuario in colecao.obter_todos()] == ["admin"]
 
 
 def deve_rejeitar_senha_igual_ao_login_em_nfc():
@@ -69,7 +68,7 @@ def deve_rejeitar_senha_igual_ao_login_em_nfc():
     with pytest.raises(SenhaInvalida, match="senha deve ser diferente do login"):
         controle.cadastrar("Ábcdef!G", "A\u0301bcdef!G")
 
-    assert colecao.obter_todos() == ()
+    assert [usuario.login for usuario in colecao.obter_todos()] == ["admin"]
 
 
 def deve_rejeitar_papel_invalido():
@@ -78,7 +77,7 @@ def deve_rejeitar_papel_invalido():
     with pytest.raises(ValueError, match="papel inválido"):
         controle.cadastrar("ana", "SenhaSegura1!", "ROOT")
 
-    assert colecao.obter_todos() == ()
+    assert [usuario.login for usuario in colecao.obter_todos()] == ["admin"]
 
 
 def deve_listar_apenas_resumos_sem_credenciais():
@@ -87,19 +86,22 @@ def deve_listar_apenas_resumos_sem_credenciais():
 
     resumos = controle.listar()
 
-    assert [(resumo.login, resumo.papel) for resumo in resumos] == [("ana", Papel.USER)]
+    assert [(resumo.login, resumo.papel) for resumo in resumos] == [
+        ("admin", Papel.ADMIN),
+        ("ana", Papel.USER),
+    ]
     assert not hasattr(resumos[0], "hash_senha")
     assert "SenhaSegura1!" not in repr(resumos)
     assert "argon2" not in repr(resumos).lower()
     with pytest.raises((FrozenInstanceError, AttributeError)):
         resumos[0].login = "outra"
-    assert len(colecao.obter_todos()) == 1
+    assert len(colecao.obter_todos()) == 2
 
 
-def deve_listar_vazio_sem_erro():
+def deve_listar_somente_admin_apos_bootstrap():
     controle, _ = criar_controle()
 
-    assert controle.listar() == ()
+    assert [resumo.login for resumo in controle.listar()] == ["admin"]
 
 
 def deve_manter_colecoes_ram_isoladas_por_instancia():
@@ -107,7 +109,7 @@ def deve_manter_colecoes_ram_isoladas_por_instancia():
     segundo, _ = criar_controle()
     primeiro.cadastrar("ana", "SenhaSegura1!")
 
-    assert segundo.listar() == ()
+    assert [resumo.login for resumo in segundo.listar()] == ["admin"]
 
 
 def deve_armazenar_hash_argon2id_com_salt_individual():
@@ -121,7 +123,7 @@ def deve_armazenar_hash_argon2id_com_salt_individual():
 
     assert all(parametro.type is Type.ID for parametro in parametros)
     assert all("SenhaSegura1!" not in usuario.hash_senha for usuario in usuarios)
-    assert len(set(salts)) == 2
+    assert len(set(salts)) == 3
     assert "hash_senha" not in repr(usuarios)
 
 
@@ -134,9 +136,7 @@ def deve_manter_entidade_usuario_imutavel():
 
 def deve_preservar_unicidade_com_controles_concorrentes():
     colecao = ColecaoUsuariosRAM()
-    controles = [
-        ControleUsuarios(colecao.obter_todos, colecao.adicionar) for _ in range(8)
-    ]
+    controles = [ControleUsuariosDeTeste(colecao) for _ in range(8)]
 
     def tentar_cadastrar(controle):
         try:
@@ -149,7 +149,7 @@ def deve_preservar_unicidade_com_controles_concorrentes():
         resultados = list(executor.map(tentar_cadastrar, controles))
 
     assert sum(resultados) == 1
-    assert len(colecao.obter_todos()) == 1
+    assert len(colecao.obter_todos()) == 2
 
 
 def deve_recusar_login_com_13_codepoints():
@@ -164,7 +164,7 @@ def deve_aceitar_login_com_12_codepoints():
 
     controle.cadastrar("abcdefghijkl", "SenhaSegura1!")
 
-    assert colecao.obter_todos()[0].login == "abcdefghijkl"
+    assert colecao.buscar_por_login("abcdefghijkl").login == "abcdefghijkl"
 
 
 def deve_recusar_numeral_unicode_no_login():
@@ -207,7 +207,7 @@ def deve_aceitar_senha_no_limite_minimo():
 
     controle.cadastrar("ana", "Aa١bcdef")
 
-    assert len(colecao.obter_todos()) == 1
+    assert len(colecao.obter_todos()) == 2
 
 
 def deve_aceitar_senha_com_128_codepoints():
@@ -215,7 +215,7 @@ def deve_aceitar_senha_com_128_codepoints():
 
     controle.cadastrar("ana", "Aa1!" + "x" * 124)
 
-    assert len(colecao.obter_todos()) == 1
+    assert len(colecao.obter_todos()) == 2
 
 
 def deve_preservar_senha_original_no_hash():
@@ -224,7 +224,7 @@ def deve_preservar_senha_original_no_hash():
 
     controle.cadastrar("ana", senha)
 
-    assert PasswordHasher().verify(colecao.obter_todos()[0].hash_senha, senha)
+    assert PasswordHasher().verify(colecao.buscar_por_login("ana").hash_senha, senha)
 
 
 def deve_recusar_surrogate_isolado_sem_expor_senha():
@@ -235,4 +235,4 @@ def deve_recusar_surrogate_isolado_sem_expor_senha():
         controle.cadastrar("ana", senha)
 
     assert senha not in str(erro.value)
-    assert colecao.obter_todos() == ()
+    assert [usuario.login for usuario in colecao.obter_todos()] == ["admin"]

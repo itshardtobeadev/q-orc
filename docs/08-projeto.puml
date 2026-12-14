@@ -9,12 +9,22 @@ package ui {
 
 package business {
     class ControleUsuarios {
-        +cadastrar(login, senha, papel)
-        +listar()
+        +inicializar_administrador(dados)
+        +cadastrar(token, dados)
+        +listar(token)
     }
 
     class ControleAutenticacao {
+        +abrir_sessao(login, senha)
+        +encerrar_sessao(token)
+        +exigir_administrador(token)
         +verificar_credenciais(login, senha)
+    }
+
+    class DadosCadastro {
+        +login
+        -senha
+        +papel
     }
 
     class Usuario {
@@ -45,6 +55,9 @@ package business {
     class LoginDuplicado <<exception>>
     class FalhaArmazenamento <<exception>>
     class CredenciaisInvalidas <<exception>>
+    class SessaoNecessaria <<exception>>
+    class PermissaoNegada <<exception>>
+    class InicializacaoRecusada <<exception>>
 }
 
 package infra {
@@ -52,32 +65,42 @@ package infra {
         +adicionar(usuario)
         +obter_todos()
         +buscar_por_login(login)
+        +inicializar_administrador(usuario)
     }
 
     class ColecaoUsuariosSQLite {
         +adicionar(usuario)
         +obter_todos()
         +buscar_por_login(login)
+        +inicializar_administrador(usuario)
     }
 }
 
 CLI ..> ControleUsuarios
+CLI ..> ControleAutenticacao
 CLI ..> ColecaoUsuariosRAM : seleciona
 CLI ..> ColecaoUsuariosSQLite : seleciona
 ControleUsuarios ..> Usuario
+ControleUsuarios ..> DadosCadastro
+ControleUsuarios ..> ControleAutenticacao : consulta permissão
 ControleUsuarios ..> ResumoUsuario
 ControleUsuarios ..> LoginInvalido
 ControleUsuarios ..> SenhaInvalida
 ControleAutenticacao ..> Usuario
 ControleAutenticacao ..> IdentidadeAutenticada
 ControleAutenticacao ..> CredenciaisInvalidas
+ControleAutenticacao ..> SessaoNecessaria
+ControleAutenticacao ..> PermissaoNegada
 ControleAutenticacao ..> FalhaArmazenamento
 Usuario --> Papel
 ResumoUsuario --> Papel
 IdentidadeAutenticada --> Papel
+DadosCadastro --> Papel
 ColecaoUsuariosRAM ..> Usuario
 ColecaoUsuariosRAM ..> LoginDuplicado
+ColecaoUsuariosRAM ..> InicializacaoRecusada
 ColecaoUsuariosSQLite ..> Usuario
 ColecaoUsuariosSQLite ..> LoginDuplicado
 ColecaoUsuariosSQLite ..> FalhaArmazenamento
+ColecaoUsuariosSQLite ..> InicializacaoRecusada
 @enduml
