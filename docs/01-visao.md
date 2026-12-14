@@ -1,81 +1,61 @@
-# Visão do sistema — ReservaCI
-
-> Equivale às seções 1 (Introdução) e 2 (Descrição geral) do modelo de documento de requisitos.
-> **Exemplo fictício.** Substitua pelo conteúdo do seu sistema.
+# Visão do sistema
 
 ## 1. Introdução
 
 ### 1.1 Propósito deste repositório
 
-Este repositório especifica o **ReservaCI**, sistema de reserva de salas e laboratórios do Centro de Informática. Ele é destinado à equipe de desenvolvimento, à Secretaria do CI (cliente) e ao professor da disciplina.
+O q-orc é um framework em desenvolvimento para orquestrar programas em computadores quânticos. A aplicação cliente descreverá o trabalho pela API do serviço, e o framework coordenará a escolha dos recursos, a execução das tarefas e a coleta dos resultados. A CLI da primeira entrega expõe as operações de gerenciamento de usuários.
 
 ### 1.2 Organização
 
-| Onde | O quê |
+| Artefato | Conteúdo |
 |---|---|
-| `docs/01-visao.md` | Este arquivo: motivação, problemas, escopo, usuários, restrições |
-| `docs/02-glossario.md` | Termos do domínio |
-| `docs/03-elicitacao.md` | Técnicas de elicitação usadas e seus registros |
-| `openspec/specs/` | **Requisitos funcionais e não funcionais** (fonte da verdade) |
-| `docs/04-casos-de-uso/` | Diagrama de casos de uso e os 3 casos de uso detalhados |
-| `docs/05-analise.md` | Diagrama de classes de análise |
-| `docs/06-interface/` | Rascunhos de tela |
-| `docs/07-arquitetura/` | Arquitetura (C4) e decisões (ADRs) |
-| `docs/08-projeto.md` | Pacotes, diagrama de classes de projeto e padrões |
-| `openspec/changes/` | Mudanças propostas nos requisitos, ainda não incorporadas |
+| [Glossário](02-glossario.md) | Termos usados no projeto |
+| [Elicitação](03-elicitacao.md) | Fontes, experimento e rastreabilidade |
+| [OpenSpec](../openspec/specs/) | Requisitos vigentes do núcleo essencial |
+| [Casos de uso](04-casos-de-uso/) e [análise](05-analise.md) | Interações e classes de análise para o gerenciamento de usuários |
 
 ### 1.3 Documentos relacionados
 
-1. Resolução nº XX/20XX do CI — Normas de uso dos laboratórios; 20XX; Direção do CI; link.
-2. Planilha "Reservas 2026.1" usada hoje pela Secretaria; mar/2026; Secretaria do CI.
-3. [Glossário](02-glossario.md).
+- [Cronograma de entregas](00-entregas.md)
+- [Análise documental e fontes primárias](03-elicitacao/anexos/analise-documental.md)
+- [Experimento com simuladores locais](03-elicitacao/anexos/prototipacao-exploratoria.md)
 
 ## 2. Descrição geral
 
 ### 2.1 Motivação
 
-As reservas de salas e laboratórios são feitas hoje por e-mail e anotadas em uma planilha compartilhada. No início de cada período a Secretaria recebe centenas de pedidos em poucos dias, e conflitos só são descobertos quando duas turmas chegam à mesma sala.
+Quem executa o mesmo trabalho em mais de um simulador precisa lidar com APIs, estados e convenções de saída específicos. Mesmo um circuito simples pode produzir chaves de contagem diferentes para os mesmos bits medidos. Um framework comum permite coordenar a execução e interpretar os resultados sem espalhar detalhes de cada backend pela aplicação cliente. Quando mais de uma pessoa usa o sistema, o acesso aos workflows e resultados precisa respeitar suas permissões. [Experimento local](03-elicitacao/anexos/prototipacao-exploratoria.md)
 
 ### 2.2 Problemas identificados
 
-| # | Problema | Quem é afetado | Evidência |
-|---|---|---|---|
-| P1 | Reservas sobrepostas para a mesma sala | Docentes, discentes | 14 conflitos registrados em 2026.1 (planilha) |
-| P2 | Docente não sabe se a sala está livre antes de pedir | Docentes | Questionário: 19/23 consultam a Secretaria antes |
-| P3 | Secretaria gasta horas respondendo e-mails de disponibilidade | Secretaria | Entrevista: "metade da manhã no início do período" |
-| P4 | Docente não é avisado de recusa ou cancelamento | Docentes | Questionário: 17/23 |
+| ID | Problema | Evidência ou origem |
+|---|---|---|
+| P1 | Operações administrativas precisam ser atribuídas a contas identificáveis e limitadas a quem tem permissão. | Cronograma e escopo do projeto |
+| P2 | Cadastro, autenticação e listagem precisam tratar credenciais sem expô-las. | Cronograma, política AWS IAM e escopo do projeto |
+| P3 | A S1 usa um armazenamento volátil. A primeira entrega também precisa prever reinício com dados preservados e falhas de armazenamento tratadas. | Cronograma, S1 e S2 |
+| P4 | Os simuladores usam tipos de execução e ordens de bits diferentes. | Experimento com circuitos de dois qubits |
 
 ### 2.3 Visão geral do sistema
 
-**O sistema fará:**
-- Cadastro de salas e laboratórios com capacidade e recursos.
-- Consulta de disponibilidade por qualquer usuário autenticado.
-- Solicitação, avaliação e cancelamento de reservas, inclusive recorrentes.
-- Gerenciamento de usuários (Secretaria, Docente, Discente) com login e senha próprios.
+A primeira entrega permite cadastrar e listar contas, autenticar usuários, restringir operações por papel e registrar eventos de acesso. Nas próximas etapas, um usuário poderá definir workflows com tarefas e dependências, submeter jobs, acompanhar estados e recuperar resultados. Um escalonador escolherá recursos compatíveis. O acesso aos workflows e aos jobs será limitado a seu proprietário, conforme as permissões do sistema.
 
-**O sistema NÃO fará (escopo negativo):**
+As primeiras integrações de execução usarão backends de simulação local para verificar circuitos e dependências clássicas entre tarefas. O framework terá contratos para estender os backends e as políticas de escalonamento. A integração a QPUs remotas faz parte do objetivo de longo prazo. Comunicação quântica entre QPUs, execução distribuída de estados, circuit cutting e computação quântica cega ou verificável ficam fora do escopo inicial.
 
-| Funcionalidade | Motivo |
-|---|---|
-| Alocação automática das turmas regulares do semestre | Já é feita no SIGAA; o ReservaCI importa apenas a ocupação resultante |
-| Controle de chaves e acesso físico às salas | Fica com a portaria; avaliar em projeto futuro |
-| Reserva de equipamentos avulsos (projetores, notebooks) | Fora do escopo do cliente nesta versão |
-
-**Integração com outros sistemas:** o ReservaCI **não** é autocontido. Ele importa a ocupação das turmas regulares do SIGAA (planilha exportada, uma vez por período) e envia e-mails pelo servidor SMTP institucional.
+O núcleo especificado em detalhe nesta etapa é o gerenciamento de usuários, conforme a primeira entrega do cronograma. As demais capacidades orientam o produto e serão detalhadas nas etapas previstas.
 
 ### 2.4 Usuários do sistema
 
-Todos os usuários têm vínculo com a UFPB e acessam o sistema principalmente pelo computador. Docentes também usam o celular para consultas rápidas.
+| Papel | Uso do sistema |
+|---|---|
+| Administrador (`ADMIN`) | Mantém as contas. Nas etapas previstas, também gerencia recursos e consulta estatísticas de acesso. |
+| Usuário comum (`USER`) | Acessa sua conta. Nas etapas previstas, usa recursos de execução e gerencia os próprios workflows e jobs. |
 
-| Usuário | Características | Principais dificuldades hoje |
-|---|---|---|
-| **Docente** | ~60 pessoas; uso esporádico, concentrado no início do período e em semanas de prova | Não sabe o que está livre; não é avisado de recusas |
-| **Secretaria** | 2 técnicos administrativos; uso diário | Volume de e-mails; conferência manual de conflitos |
-| **Discente** | Representantes de turma e organizadores de eventos; apenas consulta | Não tem acesso à planilha |
+O operador da instalação inicia explicitamente a primeira conta administrativa. Depois disso, o acesso às funções administrativas passa pela autenticação e pela autorização no sistema.
 
 ### 2.5 Suposições e restrições gerais
 
-- **R1** — Deve rodar na infraestrutura de máquinas virtuais do CI (Linux, PostgreSQL disponível).
-- **R2** — Senhas seguem a política padrão do AWS IAM (RF12) e nunca são exibidas (NF-SEG-03).
-- **R3** — Dados pessoais limitados a nome, e-mail institucional e vínculo (LGPD).
-- **S1** — Supõe-se que a exportação de turmas do SIGAA continuará disponível em formato planilha.
+- A primeira entrega é operada localmente pela CLI. A API HTTP é a interface pública planejada para aplicações remotas. A CLI e o SDK poderão usar essa API para acessar o mesmo núcleo de negócio.
+- Na primeira entrega, o armazenamento pode ser escolhido entre RAM e SQLite ao iniciar. Em RAM, os registros se perdem ao encerrar o processo.
+- Login e senha seguem as regras do [cronograma](00-entregas.md). A senha deve ficar protegida desde o primeiro armazenamento.
+- O projeto assume que o operador pode executar o procedimento inicial e proteger o ambiente local. A aceitação acadêmica do trabalho individual e da prototipação exploratória segue pendente de confirmação.

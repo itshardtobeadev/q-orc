@@ -1,0 +1,123 @@
+@startuml
+left to right direction
+
+package ui {
+    class "qorc.ui.cli" as CLI <<module>> {
+        +main()
+    }
+}
+
+package business {
+    class ControleUsuarios {
+        +inicializar_administrador(dados)
+        +cadastrar(token, dados)
+        +listar(token)
+    }
+
+    class ControleAutenticacao {
+        +abrir_sessao(login, senha)
+        +encerrar_sessao(token)
+        +exigir_administrador(token)
+        +verificar_credenciais(login, senha)
+    }
+
+    class DadosCadastro {
+        +login
+        -senha
+        +papel
+    }
+
+    class Usuario {
+        +id
+        +login
+        -hash_senha
+        +papel
+    }
+
+    class ResumoUsuario {
+        +login
+        +papel
+    }
+
+    class IdentidadeAutenticada {
+        +id
+        +login
+        +papel
+    }
+
+    class EventoAcesso {
+        +instante_utc
+        +acao
+        +sucesso
+        +usuario_id
+    }
+
+    enum AcaoAcesso {
+        AUTENTICACAO
+    }
+
+    enum Papel {
+        ADMIN
+        USER
+    }
+
+    class LoginInvalido <<exception>>
+    class SenhaInvalida <<exception>>
+    class LoginDuplicado <<exception>>
+    class FalhaArmazenamento <<exception>>
+    class CredenciaisInvalidas <<exception>>
+    class SessaoNecessaria <<exception>>
+    class PermissaoNegada <<exception>>
+    class InicializacaoRecusada <<exception>>
+}
+
+package infra {
+    class ColecaoUsuariosRAM {
+        +adicionar(usuario)
+        +obter_todos()
+        +buscar_por_login(login)
+        +inicializar_administrador(usuario)
+        +registrar_evento(evento)
+    }
+
+    class ColecaoUsuariosSQLite {
+        +adicionar(usuario)
+        +obter_todos()
+        +buscar_por_login(login)
+        +inicializar_administrador(usuario)
+        +registrar_evento(evento)
+    }
+}
+
+CLI ..> ControleUsuarios
+CLI ..> ControleAutenticacao
+CLI ..> ColecaoUsuariosRAM : seleciona
+CLI ..> ColecaoUsuariosSQLite : seleciona
+ControleUsuarios ..> Usuario
+ControleUsuarios ..> DadosCadastro
+ControleUsuarios ..> ControleAutenticacao : consulta permissão
+ControleUsuarios ..> ResumoUsuario
+ControleUsuarios ..> LoginInvalido
+ControleUsuarios ..> SenhaInvalida
+ControleAutenticacao ..> Usuario
+ControleAutenticacao ..> IdentidadeAutenticada
+ControleAutenticacao ..> EventoAcesso
+ControleAutenticacao ..> CredenciaisInvalidas
+ControleAutenticacao ..> SessaoNecessaria
+ControleAutenticacao ..> PermissaoNegada
+ControleAutenticacao ..> FalhaArmazenamento
+Usuario --> Papel
+ResumoUsuario --> Papel
+IdentidadeAutenticada --> Papel
+EventoAcesso --> AcaoAcesso
+DadosCadastro --> Papel
+ColecaoUsuariosRAM ..> Usuario
+ColecaoUsuariosRAM ..> EventoAcesso
+ColecaoUsuariosRAM ..> LoginDuplicado
+ColecaoUsuariosRAM ..> InicializacaoRecusada
+ColecaoUsuariosSQLite ..> Usuario
+ColecaoUsuariosSQLite ..> EventoAcesso
+ColecaoUsuariosSQLite ..> LoginDuplicado
+ColecaoUsuariosSQLite ..> FalhaArmazenamento
+ColecaoUsuariosSQLite ..> InicializacaoRecusada
+@enduml

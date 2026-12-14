@@ -1,32 +1,26 @@
-@startuml casos-de-uso
+@startuml
 left to right direction
 skinparam packageStyle rectangle
 
-actor Docente
-actor Secretaria
-actor Discente
+actor "Pessoa com conta" as Pessoa
+actor "Administrador" as Administrador
+actor "Usuário comum" as Usuario
+actor "Operador da instalação" as Operador
 
-rectangle ReservaCI {
-  usecase "UC01 Solicitar reserva" as UC01
-  usecase "UC02 Avaliar solicitação" as UC02
-  usecase "UC03 Cancelar reserva" as UC03
-  usecase "UC04 Cadastrar sala" as UC04
-  usecase "UC05 Consultar disponibilidade" as UC05
-  usecase "UC06 Autenticar" as UC06
-  usecase "UC07 Solicitar reserva recorrente" as UC07
-  usecase "UC08 Cadastrar usuário" as UC08
-  usecase "UC09 Listar usuários" as UC09
+Pessoa <|-- Administrador
+Pessoa <|-- Usuario
+
+rectangle "q-orc — gerenciamento de usuários" {
+    usecase "UC01 Cadastrar usuário" as UC01
+    usecase "UC02 Listar usuários" as UC02
+    usecase "UC03 Autenticar" as UC03
+    usecase "UC04 Encerrar sessão" as UC04
+    usecase "UC05 Inicializar administrador" as UC05
 }
 
-Docente --> UC01
-Docente --> UC03
-Docente --> UC05
-Discente --> UC05
-Secretaria --> UC02
-Secretaria --> UC04
-Secretaria --> UC05
-UC01 ..> UC05 : <<include>>
-UC07 ..> UC01 : <<extend>>
-Secretaria --> UC08
-Secretaria --> UC09
+Administrador --> UC01
+Administrador --> UC02
+Pessoa --> UC03
+Pessoa --> UC04
+Operador --> UC05
 @enduml

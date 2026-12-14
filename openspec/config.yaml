@@ -1,13 +1,9 @@
 schema: spec-driven
 
-# Contexto do projeto — lido pelos comandos /opsx:* quando houver assistente de IA.
-# Ajuste para o SEU sistema (troque o nome e as restrições).
 context: |
-  Escreva todos os artefatos em português do Brasil.
-  Sistema: ReservaCI — reserva de salas e laboratórios do Centro de Informática.
-  Visão, usuários, escopo negativo e restrições estão em docs/01-visao.md.
-  Termos do domínio estão em docs/02-glossario.md; use-os exatamente como definidos.
-  Arquitetura: monolito modular em camadas (domínio, aplicação, infraestrutura, interfaces).
+  Sistema: q-orc, framework de orquestração de programas quânticos.
+  Escreva os artefatos em português do Brasil.
+  Consulte docs/01-visao.md para o escopo e docs/02-glossario.md para os termos do domínio.
 
 rules:
   specs:

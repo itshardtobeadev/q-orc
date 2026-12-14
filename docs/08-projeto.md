@@ -1,103 +1,31 @@
-# Projeto detalhado — pacotes, classes de projeto e padrões
-
-> Não existia no modelo .docx. Aqui fica o **diagrama de classes de projeto**, que evolui a cada sprint, diferente do diagrama de **análise** (`05-analise.md`), que é conceitual e muda pouco.
-> Atualize este arquivo em **toda** sprint (ver [cronograma](00-entregas.md)).
+# Projeto detalhado
 
 ## 1. Divisão de pacotes
 
-Sugestão (exemplo em Java; adapte à sua linguagem). Os nomes das camadas acompanham as sprints: **ui**, **business** e **infra**.
+| Pacote | Responsabilidade |
+|---|---|
+| `qorc.ui` | Menu, leitura das entradas e apresentação dos dados na CLI. |
+| `qorc.business.model` | Representação de contas, identidades autenticadas e eventos de acesso. |
+| `qorc.business.control` | Autenticação, sessões, cadastro e consulta de usuários. |
+| `qorc.infra` | Armazenamento de contas e eventos de acesso em RAM e SQLite. |
 
-```text
-src/main/java/br/ufpb/reservaci/
-├── ui/                    ← fronteiras: telas, console, menus
-├── business/
-│   ├── model/             ← entidades: Usuario, Papel, Reserva...
-│   ├── control/           ← controles: UsuarioController... (S3: FacadeSingletonController)
-│   └── exception/         ← exceções de negócio: LoginInvalidoException...
-└── infra/                 ← persistência: UsuarioRepository e implementações; adaptadores (S4)
-src/test/java/br/ufpb/reservaci/   ← mesma estrutura; um teste por cenário das specs
-```
-
-**Regra de dependência:** `ui` → `business` ← `infra`. A camada `business` não importa nada de `ui` nem de classes concretas de `infra`.
+Os testes ficam em `tests/`. A CLI usa as operações da camada de negócio, que recebe as operações da coleção na inicialização.
 
 ## 2. Diagrama de classes de projeto
 
-### Estado atual: Sprints 1 e 2 (exemplo do ReservaCI)
+O [diagrama](08-projeto.puml) mostra os controles, as exceções e as coleções de usuários disponíveis. O controle recebe as operações da coleção escolhida pela CLI, conforme o [ADR-0001](07-arquitetura/adr/0001-persistencia-substituivel.md).
 
-```mermaid
-classDiagram
-    direction LR
+## 3. Sessão e acesso administrativo
 
-    namespace ui {
-        class TelaUsuarios
-    }
-    namespace business {
-        class Usuario {
-            -String nome
-            -String login
-            -String senha
-            -Papel papel
-        }
-        class Papel {
-            <<enumeration>>
-            SECRETARIA
-            DOCENTE
-            DISCENTE
-        }
-        class UsuarioController {
-            +adicionar(nome, login, senha, papel) void
-            +listarTodos() List~Usuario~
-        }
-        class ValidadorDeLogin {
-            +validar(login) void
-        }
-        class ValidadorDeSenha {
-            +validar(senha, login) void
-        }
-        class LoginInvalidoException
-        class SenhaInvalidaException
-        class FalhaDeArmazenamentoException
-    }
-    namespace infra {
-        class UsuarioRepository {
-            <<interface>>
-            +salvar(usuario) void
-            +listarTodos() List~Usuario~
-        }
-        class UsuarioRepositoryMemoria {
-            -List~Usuario~ usuarios
-        }
-        class UsuarioRepositoryArquivo {
-            -Path arquivo
-        }
-    }
+O controle de autenticação usa o mesmo tratamento de login do cadastro e verifica a senha original com Argon2id. Login inexistente e senha incorreta recebem a mesma mensagem. Quando a pessoa entra, a CLI guarda o token da sessão em memória e o apresenta nas operações administrativas.
 
-    TelaUsuarios ..> UsuarioController
-    UsuarioController --> UsuarioRepository
-    UsuarioController ..> ValidadorDeLogin
-    UsuarioController ..> ValidadorDeSenha
-    UsuarioController ..> Usuario
-    Usuario --> Papel
-    ValidadorDeLogin ..> LoginInvalidoException : lança
-    ValidadorDeSenha ..> SenhaInvalidaException : lança
-    UsuarioRepository <|.. UsuarioRepositoryMemoria
-    UsuarioRepository <|.. UsuarioRepositoryArquivo
-    UsuarioRepositoryArquivo ..> FalhaDeArmazenamentoException : converte IOException
-```
+O controle de usuários confere a sessão e o papel da conta antes de cadastrar ou listar. Cada coleção grava o primeiro administrador apenas enquanto estiver vazia, conforme o [ADR-0002](07-arquitetura/adr/0002-sessao-administrativa-local.md).
 
-> Nas Sprints 1–2 a interface `UsuarioRepository` fica em `infra`, como no diagrama. Na Sprint 4 (Repository) ela passa para `business` e só as implementações ficam em `infra`, invertendo a dependência.
+## 4. Eventos de acesso
 
-## 3. Padrões de projeto utilizados
+O controle de autenticação entrega o evento ao armazenamento selecionado antes de abrir uma sessão. Os eventos gravados em SQLite podem ser recuperados em outro processo. A gravação e os dados usados estão descritos no [ADR-0003](07-arquitetura/adr/0003-registrar-tentativas-autenticacao.md).
 
-Preencha uma linha por padrão aplicado. Cada padrão relevante também tem um ADR.
+## Dependências
 
-| Padrão | Sprint | Classes participantes (papel no padrão) | Problema que resolve no projeto | ADR |
-|---|---|---|---|---|
-| Singleton | S3 | | | |
-| Facade | S3 | | | |
-| Repository | S4 | | | |
-| Factory Method / Abstract Factory | S4 | | | |
-| Adapter | S4 | | | |
-| Template Method | S4 | | | |
-| Command | S5 | | | |
-| Memento | S5 | | | |
+- `argon2-cffi` 25.1.0 verifica senhas, calcula hashes Argon2id e gera o salt individual de cada senha.
+- `pytest` 9.2.0 e `ruff` 0.17.7 são usados nas verificações de desenvolvimento.

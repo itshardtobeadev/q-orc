@@ -1,37 +1,30 @@
 # rnf/seguranca Specification
 
 ## Purpose
-Requisitos não funcionais de controle de acesso, proteção de dados e auditoria.
+Proteger as senhas de autenticação durante a entrada na CLI, no armazenamento e nas saídas do gerenciamento de usuários.
 
 ## Requirements
 
-### Requirement: NF-SEG-01 — Acesso apenas autenticado
-O sistema NÃO DEVE expor nenhuma funcionalidade, exceto a tela de login, a usuários não autenticados.
+### Requirement: NF-SEG-01 — Proteger senhas e hashes
+
+O sistema DEVE armazenar senhas apenas como hashes Argon2id com salt individual. O sistema NÃO DEVE expor senhas ou hashes em listagens, mensagens de erro, registros de log ou retornos das operações públicas.
 
 **Prioridade:** Essencial
+**Casos de uso:** UC01, UC02, UC03, UC05
 
-#### Scenario: Acesso direto por URL
-- **GIVEN** um visitante sem sessão ativa
-- **WHEN** ele acessa diretamente o endereço da grade de disponibilidade
-- **THEN** o sistema redireciona para a tela de login
+Decisão de projeto orientada pela [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 
-### Requirement: NF-SEG-02 — Trilha de auditoria
-O sistema DEVE registrar quem aprovou, recusou ou cancelou cada reserva, com data e hora, e manter esse registro por pelo menos 2 anos.
+#### Scenario: Armazenamento de senha
+- **GIVEN** duas contas de teste cadastradas com a mesma senha válida
+- **WHEN** o armazenamento configurado é inspecionado
+- **THEN** são encontradas 0 senhas em texto claro e 2 hashes Argon2id com salts distintos
 
-**Prioridade:** Importante
-**Casos de uso:** UC02, UC03
+#### Scenario: Saídas do gerenciamento de usuários
+- **GIVEN** credenciais de teste conhecidas e contas cadastradas
+- **WHEN** são inspecionados a listagem, os retornos da API, os erros de validação e autenticação e os logs
+- **THEN** aparecem 0 ocorrências dos valores das senhas ou dos hashes armazenados
 
-#### Scenario: Consulta de histórico
-- **GIVEN** uma reserva foi aprovada e depois cancelada
-- **WHEN** a Secretaria abre o histórico da reserva
-- **THEN** o sistema exibe os dois eventos com autor, data e hora
-
-### Requirement: NF-SEG-03 — Senha nunca exibida
-O sistema NÃO DEVE exibir a senha em listagens, mensagens de erro ou registros de log.
-
-**Prioridade:** Essencial
-**Casos de uso:** UC08, UC09
-
-#### Scenario: Erro de validação
-- **WHEN** um cadastro é recusado por senha inválida
-- **THEN** a mensagem de erro descreve a regra violada sem repetir a senha digitada
+#### Scenario: Digitação da senha na interface
+- **GIVEN** uma operação da CLI que solicita a senha
+- **WHEN** a pessoa informa a senha no terminal
+- **THEN** a entrada exibe 0 caracteres da senha digitada

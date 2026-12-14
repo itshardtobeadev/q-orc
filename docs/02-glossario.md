@@ -1,20 +1,27 @@
 # Glossário
 
-> Seção 3 do modelo. Leia a referência indicada na disciplina sobre como escrever um glossário.
-> Ordem alfabética. Use exatamente estes termos nas specs, casos de uso e no código (classes, tabelas).
-
-| Termo | Definição | Sinônimos a evitar | Exemplo |
-|---|---|---|---|
-| **Disponibilidade** | Conjunto de intervalos em que uma sala ativa não tem reserva pendente nem confirmada. | vaga, horário aberto | "LAB-03 tem disponibilidade na quinta, 14h–16h" |
-| **Docente** | Usuário com vínculo ativo de professor; pode solicitar e cancelar reservas. | professor, solicitante | — |
-| **Finalidade** | Motivo declarado da reserva: aula, prova, defesa ou evento. | tipo de reserva | — |
-| **Login** | Identificador único do usuário para entrar no sistema: até 12 caracteres, sem números (RF11). | usuário, username | carla |
-| **Papel** | Conjunto de funcionalidades a que um usuário tem acesso: Secretaria, Docente ou Discente. | perfil, tipo de usuário | — |
-| **Período letivo** | Intervalo entre o primeiro e o último dia de aula de um semestre, conforme o calendário acadêmico. | semestre | 2026.2 |
-| **Reserva** | Ocupação de uma sala por um docente em uma data e faixa de horário. Possui um status. | agendamento, alocação | — |
-| **Reserva recorrente** | Grupo de reservas semanais no mesmo dia e horário até o fim do período letivo, avaliado como uma única solicitação. | reserva fixa | — |
-| **Sala** | Espaço físico reservável (sala de aula ou laboratório), identificado por um código único. | ambiente, espaço | LAB-03, CI-105 |
-| **Secretaria** | Técnicos administrativos que cadastram salas e avaliam solicitações. | administrador | — |
-| **Solicitação** | Reserva com status *pendente*, aguardando avaliação da Secretaria. | pedido | — |
-| **Status da reserva** | Um dos valores: *pendente*, *confirmada*, *recusada*, *cancelada*. | situação | — |
-| **Usuário** | Pessoa cadastrada no sistema com login, senha e um papel. | conta, pessoa | — |
+| Termo | Definição |
+|---|---|
+| Administrador | Usuário com papel `ADMIN`, autorizado a cadastrar e listar contas. |
+| Autenticação | Verificação da identidade declarada por uma conta, por meio das suas credenciais. |
+| Autorização | Verificação de que uma identidade autenticada tem permissão para executar uma operação. |
+| Backend | Implementação da interface que recebe tarefas de execução e fornece seu estado e resultado. |
+| Circuito quântico | Sequência de operações e medições aplicadas a qubits. |
+| Dispositivo | Recurso de execução acessível por um backend. Pode ser hardware ou simulador. |
+| Escalonador | Componente que decide a alocação e a ordem das tarefas conforme os requisitos e os recursos disponíveis. |
+| Evento de acesso | Registro do instante e do resultado de uma tentativa de autenticação, com o identificador da conta localizada. |
+| Hash de senha | Valor derivado da senha por um algoritmo de armazenamento de senhas. Permite verificar uma tentativa de autenticação. |
+| Job | Instância submetida de um workflow, com estado e resultados próprios. |
+| Login | Identificador único usado para entrar no sistema. As regras de formato estão no RF02. |
+| Orquestrador | Componente que coordena o ciclo de vida dos jobs e das tarefas. |
+| Papel | Conjunto de permissões de uma conta. Os papéis iniciais são `ADMIN` e `USER`. |
+| Provedor | Serviço que oferece acesso a recursos de computação quântica. O fabricante é quem produz o hardware. |
+| QPU | Unidade de processamento quântico. |
+| Qubit | Unidade de informação quântica. Sua medição na base computacional produz um bit clássico. |
+| Sessão | Estado mantido após autenticação que permite associar operações à conta enquanto o acesso estiver ativo. |
+| Shot | Uma execução de um circuito para obter uma amostra de medição. |
+| Simulador | Recurso de software que simula operações e medições quânticas em um computador clássico. |
+| Tarefa | Unidade de trabalho definida em um workflow. |
+| Token de sessão | Identificador opaco usado para vincular uma operação à sessão ativa. |
+| Usuário comum | Usuário com papel `USER`, com acesso às operações da sua conta. |
+| Workflow | Definição reutilizável das tarefas e das dependências entre elas. |
