@@ -1,0 +1,19 @@
+"""Coleção volátil de usuários, isolada por instância."""
+
+from threading import Lock
+
+
+class ColecaoUsuariosRAM:
+    def __init__(self):
+        self._usuarios = {}
+        self._lock = Lock()
+
+    def obter_todos(self):
+        with self._lock:
+            return tuple(self._usuarios.values())
+
+    def adicionar(self, usuario):
+        with self._lock:
+            if usuario.login in self._usuarios:
+                raise ValueError("login já está em uso")
+            self._usuarios[usuario.login] = usuario
