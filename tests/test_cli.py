@@ -9,7 +9,7 @@ def deve_executar_fluxo_de_cadastro_listagem_e_saida(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
     monkeypatch.setattr(cli, "getpass", lambda _prompt="": "SenhaSegura1!")
 
-    cli.main()
+    cli.main([])
 
     saida = capsys.readouterr().out
     assert "Usuário cadastrado." in saida
@@ -26,7 +26,7 @@ def deve_recusar_cadastro_quando_getpass_faz_fallback_com_eco(monkeypatch, capsy
     monkeypatch.setattr(cli, "getpass", getpass_com_fallback)
     respostas = iter(["1", "ana", "", "2", "0"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
-    cli.main()
+    cli.main([])
 
     saida = capsys.readouterr().out
     assert "cadastro recusado" in saida.lower()
@@ -44,7 +44,7 @@ def deve_recusar_cadastro_sem_traceback_quando_getpass_nao_decodifica(
 
     monkeypatch.setattr(cli, "getpass", getpass_com_byte_invalido)
 
-    cli.main()
+    cli.main([])
 
     saida = capsys.readouterr().out
     assert "Entrada não suportada pelo terminal; cadastro recusado." in saida
@@ -58,7 +58,7 @@ def deve_encerrar_sem_traceback_quando_entrada_termina(monkeypatch, capsys):
 
     monkeypatch.setattr("builtins.input", fim_de_entrada)
 
-    cli.main()
+    cli.main([])
 
     saida = capsys.readouterr().out
     assert "Operação encerrada." in saida
@@ -70,7 +70,7 @@ def deve_exibir_diagnostico_tipado_sem_refletir_a_senha(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
     monkeypatch.setattr(cli, "getpass", lambda _prompt="": "SenhaSegura1!")
 
-    cli.main()
+    cli.main([])
 
     saida = capsys.readouterr().out
     assert "login não pode conter números" in saida

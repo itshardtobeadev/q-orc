@@ -2,6 +2,8 @@
 
 from threading import Lock
 
+from qorc.business.model.erros import LoginDuplicado
+
 
 class ColecaoUsuariosRAM:
     def __init__(self):
@@ -15,5 +17,5 @@ class ColecaoUsuariosRAM:
     def adicionar(self, usuario):
         with self._lock:
             if usuario.login in self._usuarios:
-                raise ValueError("login já está em uso")
+                raise LoginDuplicado("login já está em uso")
             self._usuarios[usuario.login] = usuario

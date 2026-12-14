@@ -1,0 +1,65 @@
+@startuml
+left to right direction
+
+package ui {
+    class "qorc.ui.cli" as CLI <<module>> {
+        +main()
+    }
+}
+
+package business {
+    class ControleUsuarios {
+        +cadastrar(login, senha, papel)
+        +listar()
+    }
+
+    class Usuario {
+        +id
+        +login
+        -hash_senha
+        +papel
+    }
+
+    class ResumoUsuario {
+        +login
+        +papel
+    }
+
+    enum Papel {
+        ADMIN
+        USER
+    }
+
+    class LoginInvalido <<exception>>
+    class SenhaInvalida <<exception>>
+    class LoginDuplicado <<exception>>
+    class FalhaArmazenamento <<exception>>
+}
+
+package infra {
+    class ColecaoUsuariosRAM {
+        +adicionar(usuario)
+        +obter_todos()
+    }
+
+    class ColecaoUsuariosSQLite {
+        +adicionar(usuario)
+        +obter_todos()
+    }
+}
+
+CLI ..> ControleUsuarios
+CLI ..> ColecaoUsuariosRAM : seleciona
+CLI ..> ColecaoUsuariosSQLite : seleciona
+ControleUsuarios ..> Usuario
+ControleUsuarios ..> ResumoUsuario
+ControleUsuarios ..> LoginInvalido
+ControleUsuarios ..> SenhaInvalida
+Usuario --> Papel
+ResumoUsuario --> Papel
+ColecaoUsuariosRAM ..> Usuario
+ColecaoUsuariosRAM ..> LoginDuplicado
+ColecaoUsuariosSQLite ..> Usuario
+ColecaoUsuariosSQLite ..> LoginDuplicado
+ColecaoUsuariosSQLite ..> FalhaArmazenamento
+@enduml

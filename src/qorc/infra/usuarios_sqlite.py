@@ -1,0 +1,68 @@
+"""Coleção persistente de usuários em SQLite."""
+
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+from qorc.business.model.erros import FalhaArmazenamento, LoginDuplicado
+from qorc.business.model.usuario import Papel, Usuario
+
+
+class ColecaoUsuariosSQLite:
+    def __init__(self, caminho: Path):
+        try:
+            self._caminho = Path(caminho).absolute()
+            conexao = sqlite3.connect(self._caminho)
+            with closing(conexao), conexao:
+                conexao.execute(
+                    """CREATE TABLE IF NOT EXISTS usuarios (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        login TEXT NOT NULL UNIQUE,
+                        hash_senha TEXT NOT NULL,
+                        papel TEXT NOT NULL CHECK (papel IN ('ADMIN', 'USER'))
+                    )"""
+                )
+        except (OSError, sqlite3.Error) as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+
+    def obter_todos(self):
+        try:
+            conexao = self._conectar_existente()
+            with closing(conexao):
+                linhas = conexao.execute(
+                    "SELECT id, login, hash_senha, papel FROM usuarios ORDER BY rowid"
+                ).fetchall()
+            return tuple(
+                Usuario(
+                    id=id_usuario,
+                    login=login,
+                    hash_senha=hash_senha,
+                    papel=Papel(papel),
+                )
+                for id_usuario, login, hash_senha, papel in linhas
+            )
+        except (OSError, ValueError, sqlite3.Error) as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+
+    def adicionar(self, usuario):
+        try:
+            conexao = self._conectar_existente()
+            with closing(conexao), conexao:
+                cursor = conexao.execute(
+                    """INSERT INTO usuarios (id, login, hash_senha, papel)
+                       VALUES (?, ?, ?, ?)
+                       ON CONFLICT(login) DO NOTHING""",
+                    (
+                        usuario.id,
+                        usuario.login,
+                        usuario.hash_senha,
+                        usuario.papel.value,
+                    ),
+                )
+                if cursor.rowcount == 0:
+                    raise LoginDuplicado("login já está em uso")
+        except (OSError, sqlite3.Error) as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+
+    def _conectar_existente(self):
+        return sqlite3.connect(f"{self._caminho.as_uri()}?mode=rw", uri=True)
