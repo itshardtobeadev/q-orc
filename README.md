@@ -15,7 +15,15 @@ python -m pip install .
 q-orc
 ```
 
-Use o menu para cadastrar ou listar usuários. Digite a senha quando a CLI solicitar. A lista exibe apenas login e papel. A CLI informa qual [regra de cadastro](openspec/specs/usuarios/spec.md) foi violada. As contas ficam em memória até o encerramento do processo. A autenticação e o armazenamento permanente estão previstos para a Sprint 2.
+Use o menu para cadastrar ou listar usuários. Digite a senha quando a CLI solicitar. A lista exibe apenas login e papel. A CLI informa qual [regra de cadastro](openspec/specs/usuarios/spec.md) foi violada.
+
+Por padrão, `q-orc` mantém as contas em memória até o fim do processo. Para mantê-las entre execuções, informe um arquivo SQLite ao iniciar:
+
+```sh
+q-orc --sqlite usuarios.sqlite3
+```
+
+Use o mesmo caminho para reabrir o banco. O arquivo contém dados de contas e hashes de senha e deve ser mantido fora do Git. A CLI é operada localmente enquanto a autenticação está em desenvolvimento.
 
 Para executar as verificações de Python:
 
