@@ -28,3 +28,10 @@ class IdentidadeAutenticada:
     id: str
     login: str
     papel: Papel
+
+
+@dataclass(frozen=True, slots=True)
+class DadosCadastro:
+    login: str
+    senha: str = field(repr=False)
+    papel: Papel | None = None

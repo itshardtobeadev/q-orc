@@ -21,5 +21,6 @@
 | Shot | Uma execução de um circuito para obter uma amostra de medição. |
 | Simulador | Recurso de software que simula operações e medições quânticas em um computador clássico. |
 | Tarefa | Unidade de trabalho definida em um workflow. |
+| Token de sessão | Identificador opaco usado para vincular uma operação à sessão ativa. |
 | Usuário comum | Usuário com papel `USER`, com acesso às operações da sua conta. |
 | Workflow | Definição reutilizável das tarefas e das dependências entre elas. |

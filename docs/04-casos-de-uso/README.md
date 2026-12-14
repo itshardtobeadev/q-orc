@@ -16,4 +16,4 @@ Usuário comum e administrador podem autenticar e encerrar a própria sessão. C
 | UC04 Encerrar sessão | Administrador, usuário comum | RF06 |
 | UC05 Inicializar administrador | Operador da instalação | RF02, RF03, RF07, NF-SEG-01, NF-CON-01, NF-MAN-01 |
 
-Cadastro e listagem são o núcleo da S1. O diagrama representa a primeira entrega de gerenciamento de usuários, incluindo as operações de acesso que serão completadas na S2.
+Cadastro e listagem são o núcleo da S1. A CLI da S2 acrescenta a inicialização do administrador, o login e o encerramento da sessão. A listagem é acessível em uma seleção do menu após a autenticação administrativa.

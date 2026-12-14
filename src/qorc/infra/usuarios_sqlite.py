@@ -4,7 +4,11 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from qorc.business.model.erros import FalhaArmazenamento, LoginDuplicado
+from qorc.business.model.erros import (
+    FalhaArmazenamento,
+    InicializacaoRecusada,
+    LoginDuplicado,
+)
 from qorc.business.model.usuario import Papel, Usuario
 
 
@@ -66,6 +70,29 @@ class ColecaoUsuariosSQLite:
                 )
                 if cursor.rowcount == 0:
                     raise LoginDuplicado("login já está em uso")
+        except (OSError, sqlite3.Error) as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+
+    def inicializar_administrador(self, usuario):
+        try:
+            conexao = self._conectar_existente()
+            with closing(conexao), conexao:
+                conexao.execute("BEGIN IMMEDIATE")
+                existe_usuario = conexao.execute(
+                    "SELECT EXISTS (SELECT 1 FROM usuarios)"
+                ).fetchone()[0]
+                if existe_usuario:
+                    raise InicializacaoRecusada("armazenamento já inicializado")
+                conexao.execute(
+                    """INSERT INTO usuarios (id, login, hash_senha, papel)
+                       VALUES (?, ?, ?, ?)""",
+                    (
+                        usuario.id,
+                        usuario.login,
+                        usuario.hash_senha,
+                        usuario.papel.value,
+                    ),
+                )
         except (OSError, sqlite3.Error) as erro:
             raise FalhaArmazenamento("falha no armazenamento") from erro
 

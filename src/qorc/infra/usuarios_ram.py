@@ -2,7 +2,7 @@
 
 from threading import Lock
 
-from qorc.business.model.erros import LoginDuplicado
+from qorc.business.model.erros import InicializacaoRecusada, LoginDuplicado
 
 
 class ColecaoUsuariosRAM:
@@ -22,4 +22,10 @@ class ColecaoUsuariosRAM:
         with self._lock:
             if usuario.login in self._usuarios:
                 raise LoginDuplicado("login já está em uso")
+            self._usuarios[usuario.login] = usuario
+
+    def inicializar_administrador(self, usuario):
+        with self._lock:
+            if self._usuarios:
+                raise InicializacaoRecusada("armazenamento já inicializado")
             self._usuarios[usuario.login] = usuario

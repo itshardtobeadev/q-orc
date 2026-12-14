@@ -15,7 +15,7 @@ python -m pip install .
 q-orc
 ```
 
-Use o menu para cadastrar ou listar usuários. Digite a senha quando a CLI solicitar. A lista exibe apenas login e papel. A CLI informa qual [regra de cadastro](openspec/specs/usuarios/spec.md) foi violada.
+Com o armazenamento vazio, selecione **Inicializar administrador** e informe o login e a senha. Depois selecione **Entrar**. Somente sessões de administrador podem cadastrar e listar contas. A listagem exibe login e papel. Para trocar de conta, selecione **Encerrar sessão** antes de entrar novamente. A senha é digitada sem eco.
 
 Por padrão, `q-orc` mantém as contas em memória até o fim do processo. Para mantê-las entre execuções, informe um arquivo SQLite ao iniciar:
 
@@ -23,7 +23,7 @@ Por padrão, `q-orc` mantém as contas em memória até o fim do processo. Para 
 q-orc --sqlite usuarios.sqlite3
 ```
 
-Use o mesmo caminho para reabrir o banco. O arquivo contém dados de contas e hashes de senha e deve ser mantido fora do Git. A CLI é operada localmente enquanto a autenticação está em desenvolvimento.
+Use o mesmo caminho para reabrir o banco e entre com uma conta existente. O arquivo contém dados de contas e hashes de senha e deve ser mantido fora do Git. Se um banco de versões anteriores só tiver contas `USER`, use um arquivo novo para inicializar um administrador. As contas antigas continuam podendo entrar no banco anterior.
 
 Para executar as verificações de Python:
 
