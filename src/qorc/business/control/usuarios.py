@@ -5,7 +5,10 @@ from uuid import uuid4
 
 from argon2 import PasswordHasher
 
-from qorc.business.model.credenciais import LoginInvalido, SenhaInvalida
+from qorc.business.model.credenciais import (
+    SenhaInvalida,
+    normalizar_login,
+)
 from qorc.business.model.usuario import Papel, ResumoUsuario, Usuario
 
 SIMBOLOS_SENHA = frozenset("!@#$%^&*()_+-=[]{}|'")
@@ -18,16 +21,9 @@ class ControleUsuarios:
         self._hasher = PasswordHasher()
 
     def cadastrar(self, login, senha, papel=None):
-        if not isinstance(login, str) or not login.strip():
-            raise LoginInvalido("login é obrigatório")
+        login_tratado = normalizar_login(login)
         if not isinstance(senha, str) or not senha:
             raise SenhaInvalida("senha é obrigatória")
-
-        login_tratado = normalize("NFC", login.strip())
-        if len(login_tratado) > 12:
-            raise LoginInvalido("login deve ter entre 1 e 12 caracteres")
-        if any(caractere.isnumeric() for caractere in login_tratado):
-            raise LoginInvalido("login não pode conter números")
 
         papel_tratado = self._validar_papel(papel)
         if normalize("NFC", senha) == login_tratado:

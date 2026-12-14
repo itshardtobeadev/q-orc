@@ -14,6 +14,10 @@ class ColecaoUsuariosRAM:
         with self._lock:
             return tuple(self._usuarios.values())
 
+    def buscar_por_login(self, login):
+        with self._lock:
+            return self._usuarios.get(login)
+
     def adicionar(self, usuario):
         with self._lock:
             if usuario.login in self._usuarios:

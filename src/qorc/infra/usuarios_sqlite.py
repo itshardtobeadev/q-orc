@@ -32,15 +32,20 @@ class ColecaoUsuariosSQLite:
                 linhas = conexao.execute(
                     "SELECT id, login, hash_senha, papel FROM usuarios ORDER BY rowid"
                 ).fetchall()
-            return tuple(
-                Usuario(
-                    id=id_usuario,
-                    login=login,
-                    hash_senha=hash_senha,
-                    papel=Papel(papel),
-                )
-                for id_usuario, login, hash_senha, papel in linhas
-            )
+            return tuple(self._materializar(linha) for linha in linhas)
+        except (OSError, ValueError, sqlite3.Error) as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+
+    def buscar_por_login(self, login):
+        try:
+            conexao = self._conectar_existente()
+            with closing(conexao):
+                linha = conexao.execute(
+                    """SELECT id, login, hash_senha, papel
+                       FROM usuarios WHERE login = ?""",
+                    (login,),
+                ).fetchone()
+            return None if linha is None else self._materializar(linha)
         except (OSError, ValueError, sqlite3.Error) as erro:
             raise FalhaArmazenamento("falha no armazenamento") from erro
 
@@ -66,3 +71,13 @@ class ColecaoUsuariosSQLite:
 
     def _conectar_existente(self):
         return sqlite3.connect(f"{self._caminho.as_uri()}?mode=rw", uri=True)
+
+    @staticmethod
+    def _materializar(linha):
+        id_usuario, login, hash_senha, papel = linha
+        return Usuario(
+            id=id_usuario,
+            login=login,
+            hash_senha=hash_senha,
+            papel=Papel(papel),
+        )

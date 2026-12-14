@@ -1,0 +1,40 @@
+"""Verificação de credenciais de usuário."""
+
+import secrets
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError
+
+from qorc.business.model.credenciais import LoginInvalido, normalizar_login
+from qorc.business.model.erros import CredenciaisInvalidas
+from qorc.business.model.usuario import IdentidadeAutenticada
+
+
+class ControleAutenticacao:
+    def __init__(self, buscar_usuario):
+        self._buscar_usuario = buscar_usuario
+        self._hasher = PasswordHasher()
+        self._hash_ficticio = self._hasher.hash(secrets.token_urlsafe(32))
+
+    def verificar_credenciais(self, login, senha):
+        if not isinstance(senha, str) or not 8 <= len(senha) <= 128:
+            raise CredenciaisInvalidas("Login ou senha inválidos")
+        try:
+            login_tratado = normalizar_login(login)
+        except LoginInvalido:
+            self._verificar_hash(self._hash_ficticio, senha)
+            raise CredenciaisInvalidas("Login ou senha inválidos") from None
+
+        usuario = self._buscar_usuario(login_tratado)
+        hash_senha = self._hash_ficticio if usuario is None else usuario.hash_senha
+        senha_valida = self._verificar_hash(hash_senha, senha)
+        if usuario is None or not senha_valida:
+            raise CredenciaisInvalidas("Login ou senha inválidos")
+
+        return IdentidadeAutenticada(usuario.id, usuario.login, usuario.papel)
+
+    def _verificar_hash(self, hash_senha, senha):
+        try:
+            return self._hasher.verify(hash_senha, senha)
+        except (VerificationError, TypeError, ValueError):
+            return False
