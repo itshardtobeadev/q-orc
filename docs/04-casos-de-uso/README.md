@@ -12,7 +12,7 @@ Usuário comum e administrador podem autenticar e encerrar a própria sessão. C
 |---|---|---|
 | UC01 Cadastrar usuário | Administrador | RF01, RF02, RF03, NF-SEG-01, NF-CON-01, NF-MAN-01 |
 | UC02 Listar usuários | Administrador | RF04, NF-SEG-01, NF-CON-01, NF-MAN-01, NF-USA-01 |
-| UC03 Autenticar | Administrador, usuário comum | RF05, NF-SEG-01 |
+| UC03 Autenticar | Administrador, usuário comum | RF05, RF08, NF-SEG-01 |
 | UC04 Encerrar sessão | Administrador, usuário comum | RF06 |
 | UC05 Inicializar administrador | Operador da instalação | RF02, RF03, RF07, NF-SEG-01, NF-CON-01, NF-MAN-01 |
 

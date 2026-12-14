@@ -18,7 +18,7 @@ def colecao(request, tmp_path):
 
 def deve_verificar_credenciais_e_retornar_identidade_sem_credenciais(colecao):
     cadastrar_usuario_de_teste(colecao, " José ", "SenhaSegura1!")
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     identidade = controle.verificar_credenciais("Jose\u0301", "SenhaSegura1!")
 
@@ -30,7 +30,7 @@ def deve_verificar_credenciais_e_retornar_identidade_sem_credenciais(colecao):
 
 
 def deve_rejeitar_login_inexistente_com_mensagem_generica(colecao):
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     with pytest.raises(CredenciaisInvalidas, match="^Login ou senha inválidos$"):
         controle.verificar_credenciais("inexistente", "SenhaSegura1!")
@@ -38,7 +38,7 @@ def deve_rejeitar_login_inexistente_com_mensagem_generica(colecao):
 
 def deve_rejeitar_senha_incorreta_com_mensagem_generica(colecao):
     cadastrar_usuario_de_teste(colecao, "ana", "SenhaSegura1!")
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     with pytest.raises(CredenciaisInvalidas, match="^Login ou senha inválidos$"):
         controle.verificar_credenciais("ana", "SenhaErrada2@")
@@ -47,21 +47,21 @@ def deve_rejeitar_senha_incorreta_com_mensagem_generica(colecao):
 def deve_preservar_senha_original_na_verificacao(colecao):
     senha = " SenhaSegura1! "
     cadastrar_usuario_de_teste(colecao, "ana", senha)
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     assert controle.verificar_credenciais("ana", senha).login == "ana"
 
 
 def deve_preservar_distincao_de_caixa_no_login(colecao):
     cadastrar_usuario_de_teste(colecao, "Ana", "SenhaSegura1!")
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     with pytest.raises(CredenciaisInvalidas):
         controle.verificar_credenciais("ana", "SenhaSegura1!")
 
 
 def deve_recusar_surrogate_isolado_no_login_sem_diferenciar_backends(colecao):
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     with pytest.raises(CredenciaisInvalidas, match="^Login ou senha inválidos$"):
         controle.verificar_credenciais("ana\ud800", "SenhaSegura1!")
@@ -82,7 +82,7 @@ def deve_rejeitar_tamanho_invalido_de_senha_sem_buscar(senha):
     def buscar(_login):
         pytest.fail("a busca não deve ocorrer para senha com tamanho inválido")
 
-    controle = ControleAutenticacao(buscar)
+    controle = ControleAutenticacao(buscar, lambda _evento: None)
 
     with pytest.raises(CredenciaisInvalidas, match="^Login ou senha inválidos$"):
         controle.verificar_credenciais("ana", senha)
@@ -91,7 +91,7 @@ def deve_rejeitar_tamanho_invalido_de_senha_sem_buscar(senha):
 def deve_rejeitar_hash_malformado_sem_expor_detalhes():
     colecao = ColecaoUsuariosRAM()
     colecao.adicionar(Usuario("id", "ana", "hash-invalido", Papel.USER))
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     with pytest.raises(CredenciaisInvalidas, match="^Login ou senha inválidos$"):
         controle.verificar_credenciais("ana", "SenhaSegura1!")
@@ -101,7 +101,7 @@ def deve_propagar_falha_de_armazenamento_sqlite(tmp_path):
     caminho = tmp_path / "usuarios.db"
     colecao = ColecaoUsuariosSQLite(caminho)
     caminho.unlink()
-    controle = ControleAutenticacao(colecao.buscar_por_login)
+    controle = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
 
     with pytest.raises(FalhaArmazenamento):
         controle.verificar_credenciais("ana", "SenhaSegura1!")
@@ -113,8 +113,8 @@ def deve_buscar_usuario_ao_reabrir_sqlite(tmp_path):
     cadastrar_usuario_de_teste(primeira, "ana", "SenhaSegura1!")
     reaberta = ColecaoUsuariosSQLite(caminho)
 
-    identidade = ControleAutenticacao(reaberta.buscar_por_login).verificar_credenciais(
-        "ana", "SenhaSegura1!"
-    )
+    identidade = ControleAutenticacao(
+        reaberta.buscar_por_login, reaberta.registrar_evento
+    ).verificar_credenciais("ana", "SenhaSegura1!")
 
     assert identidade.login == "ana"

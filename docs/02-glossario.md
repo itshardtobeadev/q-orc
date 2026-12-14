@@ -9,6 +9,7 @@
 | Circuito quântico | Sequência de operações e medições aplicadas a qubits. |
 | Dispositivo | Recurso de execução acessível por um backend. Pode ser hardware ou simulador. |
 | Escalonador | Componente que decide a alocação e a ordem das tarefas conforme os requisitos e os recursos disponíveis. |
+| Evento de acesso | Registro do instante e do resultado de uma tentativa de autenticação, com o identificador da conta localizada. |
 | Hash de senha | Valor derivado da senha por um algoritmo de armazenamento de senhas. Permite verificar uma tentativa de autenticação. |
 | Job | Instância submetida de um workflow, com estado e resultados próprios. |
 | Login | Identificador único usado para entrar no sistema. As regras de formato estão no RF02. |

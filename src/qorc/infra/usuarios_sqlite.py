@@ -9,6 +9,7 @@ from qorc.business.model.erros import (
     InicializacaoRecusada,
     LoginDuplicado,
 )
+from qorc.business.model.evento_acesso import EventoAcesso
 from qorc.business.model.usuario import Papel, Usuario
 
 
@@ -24,6 +25,15 @@ class ColecaoUsuariosSQLite:
                         login TEXT NOT NULL UNIQUE,
                         hash_senha TEXT NOT NULL,
                         papel TEXT NOT NULL CHECK (papel IN ('ADMIN', 'USER'))
+                    )"""
+                )
+                conexao.execute(
+                    """CREATE TABLE IF NOT EXISTS eventos_acesso (
+                        id INTEGER PRIMARY KEY,
+                        instante_utc TEXT NOT NULL,
+                        acao TEXT NOT NULL CHECK (acao = 'AUTENTICACAO'),
+                        sucesso INTEGER NOT NULL CHECK (sucesso IN (0, 1)),
+                        usuario_id TEXT REFERENCES usuarios(id)
                     )"""
                 )
         except (OSError, sqlite3.Error) as erro:
@@ -93,6 +103,28 @@ class ColecaoUsuariosSQLite:
                         usuario.papel.value,
                     ),
                 )
+        except (OSError, sqlite3.Error) as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+
+    def registrar_evento(self, evento: EventoAcesso):
+        try:
+            conexao = self._conectar_existente()
+            with closing(conexao):
+                conexao.execute("PRAGMA foreign_keys = ON")
+                with conexao:
+                    cursor = conexao.execute(
+                        """INSERT INTO eventos_acesso
+                           (instante_utc, acao, sucesso, usuario_id)
+                           VALUES (?, ?, ?, ?)""",
+                        (
+                            evento.instante_utc.isoformat(),
+                            evento.acao.value,
+                            int(evento.sucesso),
+                            evento.usuario_id,
+                        ),
+                    )
+                    if cursor.rowcount != 1:
+                        raise FalhaArmazenamento("falha no armazenamento")
         except (OSError, sqlite3.Error) as erro:
             raise FalhaArmazenamento("falha no armazenamento") from erro
 

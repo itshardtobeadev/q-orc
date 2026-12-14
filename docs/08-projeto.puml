@@ -45,6 +45,17 @@ package business {
         +papel
     }
 
+    class EventoAcesso {
+        +instante_utc
+        +acao
+        +sucesso
+        +usuario_id
+    }
+
+    enum AcaoAcesso {
+        AUTENTICACAO
+    }
+
     enum Papel {
         ADMIN
         USER
@@ -66,6 +77,7 @@ package infra {
         +obter_todos()
         +buscar_por_login(login)
         +inicializar_administrador(usuario)
+        +registrar_evento(evento)
     }
 
     class ColecaoUsuariosSQLite {
@@ -73,6 +85,7 @@ package infra {
         +obter_todos()
         +buscar_por_login(login)
         +inicializar_administrador(usuario)
+        +registrar_evento(evento)
     }
 }
 
@@ -88,6 +101,7 @@ ControleUsuarios ..> LoginInvalido
 ControleUsuarios ..> SenhaInvalida
 ControleAutenticacao ..> Usuario
 ControleAutenticacao ..> IdentidadeAutenticada
+ControleAutenticacao ..> EventoAcesso
 ControleAutenticacao ..> CredenciaisInvalidas
 ControleAutenticacao ..> SessaoNecessaria
 ControleAutenticacao ..> PermissaoNegada
@@ -95,11 +109,14 @@ ControleAutenticacao ..> FalhaArmazenamento
 Usuario --> Papel
 ResumoUsuario --> Papel
 IdentidadeAutenticada --> Papel
+EventoAcesso --> AcaoAcesso
 DadosCadastro --> Papel
 ColecaoUsuariosRAM ..> Usuario
+ColecaoUsuariosRAM ..> EventoAcesso
 ColecaoUsuariosRAM ..> LoginDuplicado
 ColecaoUsuariosRAM ..> InicializacaoRecusada
 ColecaoUsuariosSQLite ..> Usuario
+ColecaoUsuariosSQLite ..> EventoAcesso
 ColecaoUsuariosSQLite ..> LoginDuplicado
 ColecaoUsuariosSQLite ..> FalhaArmazenamento
 ColecaoUsuariosSQLite ..> InicializacaoRecusada
