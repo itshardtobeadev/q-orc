@@ -15,7 +15,7 @@ python -m pip install .
 q-orc
 ```
 
-Use o menu para cadastrar ou listar usuários. Digite a senha quando a CLI solicitar. A lista exibe apenas login e papel. Nesta sprint, a CLI é operada localmente e as contas ficam em memória até o encerramento do processo. A autenticação e o armazenamento permanente estão previstos para a Sprint 2.
+Use o menu para cadastrar ou listar usuários. Digite a senha quando a CLI solicitar. A lista exibe apenas login e papel. A CLI informa qual [regra de cadastro](openspec/specs/usuarios/spec.md) foi violada. As contas ficam em memória até o encerramento do processo. A autenticação e o armazenamento permanente estão previstos para a Sprint 2.
 
 Para executar as verificações de Python:
 
