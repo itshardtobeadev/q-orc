@@ -1,6 +1,8 @@
 # q-orc
 
-Framework para orquestrar a execução de programas quânticos. O q-orc coordena a submissão e o acompanhamento de tarefas, a escolha de recursos compatíveis e a recuperação de resultados. A primeira versão usa simuladores locais.
+Framework em desenvolvimento para orquestrar programas em computadores quânticos. O serviço previsto oferecerá uma API para submeter trabalhos, escolher recursos compatíveis, acompanhar a execução e recuperar os resultados. Simuladores locais serão usados no desenvolvimento e nos testes dos backends.
+
+A versão `0.1.0` oferece a base de gerenciamento de usuários pela CLI, com autenticação, permissões administrativas, registros de acesso e armazenamento em RAM ou SQLite.
 
 Projeto da disciplina de Métodos e Projeto de Software, no Centro de Informática da UFPB.
 
