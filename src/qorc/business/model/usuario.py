@@ -21,3 +21,10 @@ class Usuario:
 class ResumoUsuario:
     login: str
     papel: Papel
+
+
+@dataclass(frozen=True, slots=True)
+class IdentidadeAutenticada:
+    id: str
+    login: str
+    papel: Papel

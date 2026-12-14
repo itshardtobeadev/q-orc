@@ -13,6 +13,10 @@ package business {
         +listar()
     }
 
+    class ControleAutenticacao {
+        +verificar_credenciais(login, senha)
+    }
+
     class Usuario {
         +id
         +login
@@ -21,6 +25,12 @@ package business {
     }
 
     class ResumoUsuario {
+        +login
+        +papel
+    }
+
+    class IdentidadeAutenticada {
+        +id
         +login
         +papel
     }
@@ -34,17 +44,20 @@ package business {
     class SenhaInvalida <<exception>>
     class LoginDuplicado <<exception>>
     class FalhaArmazenamento <<exception>>
+    class CredenciaisInvalidas <<exception>>
 }
 
 package infra {
     class ColecaoUsuariosRAM {
         +adicionar(usuario)
         +obter_todos()
+        +buscar_por_login(login)
     }
 
     class ColecaoUsuariosSQLite {
         +adicionar(usuario)
         +obter_todos()
+        +buscar_por_login(login)
     }
 }
 
@@ -55,8 +68,13 @@ ControleUsuarios ..> Usuario
 ControleUsuarios ..> ResumoUsuario
 ControleUsuarios ..> LoginInvalido
 ControleUsuarios ..> SenhaInvalida
+ControleAutenticacao ..> Usuario
+ControleAutenticacao ..> IdentidadeAutenticada
+ControleAutenticacao ..> CredenciaisInvalidas
+ControleAutenticacao ..> FalhaArmazenamento
 Usuario --> Papel
 ResumoUsuario --> Papel
+IdentidadeAutenticada --> Papel
 ColecaoUsuariosRAM ..> Usuario
 ColecaoUsuariosRAM ..> LoginDuplicado
 ColecaoUsuariosSQLite ..> Usuario
