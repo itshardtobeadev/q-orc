@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "q-orc"
+version = "0.1.0.dev0"
+description = "Framework de orquestração de programas quânticos"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["argon2-cffi==25.1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.7"]
+
+[project.scripts]
+q-orc = "qorc.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_functions = ["test_*", "deve_*"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
