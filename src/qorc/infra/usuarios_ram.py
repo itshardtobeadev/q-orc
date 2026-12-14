@@ -3,11 +3,13 @@
 from threading import Lock
 
 from qorc.business.model.erros import InicializacaoRecusada, LoginDuplicado
+from qorc.business.model.evento_acesso import EventoAcesso
 
 
 class ColecaoUsuariosRAM:
     def __init__(self):
         self._usuarios = {}
+        self._eventos = []
         self._lock = Lock()
 
     def obter_todos(self):
@@ -29,3 +31,7 @@ class ColecaoUsuariosRAM:
             if self._usuarios:
                 raise InicializacaoRecusada("armazenamento já inicializado")
             self._usuarios[usuario.login] = usuario
+
+    def registrar_evento(self, evento: EventoAcesso):
+        with self._lock:
+            self._eventos.append(evento)

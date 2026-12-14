@@ -1,6 +1,7 @@
 """Verificação de credenciais de usuário."""
 
 import secrets
+from datetime import UTC, datetime
 from threading import Lock
 
 from argon2 import PasswordHasher
@@ -12,36 +13,56 @@ from qorc.business.model.erros import (
     PermissaoNegada,
     SessaoNecessaria,
 )
+from qorc.business.model.evento_acesso import AcaoAcesso, EventoAcesso
 from qorc.business.model.usuario import IdentidadeAutenticada, Papel
 
 
 class ControleAutenticacao:
-    def __init__(self, buscar_usuario):
+    def __init__(self, buscar_usuario, registrar_evento):
         self._buscar_usuario = buscar_usuario
+        self._registrar_evento = registrar_evento
         self._hasher = PasswordHasher()
         self._hash_ficticio = self._hasher.hash(secrets.token_urlsafe(32))
         self._sessoes = {}
         self._lock = Lock()
 
     def verificar_credenciais(self, login, senha):
-        if not isinstance(senha, str) or not 8 <= len(senha) <= 128:
+        identidade, _usuario_id = self._verificar(login, senha)
+        if identidade is None:
             raise CredenciaisInvalidas("Login ou senha inválidos")
+        return identidade
+
+    def _verificar(self, login, senha):
+        if not isinstance(senha, str) or not 8 <= len(senha) <= 128:
+            return None, None
         try:
             login_tratado = normalizar_login(login)
         except LoginInvalido:
             self._verificar_hash(self._hash_ficticio, senha)
-            raise CredenciaisInvalidas("Login ou senha inválidos") from None
+            return None, None
 
         usuario = self._buscar_usuario(login_tratado)
         hash_senha = self._hash_ficticio if usuario is None else usuario.hash_senha
         senha_valida = self._verificar_hash(hash_senha, senha)
         if usuario is None or not senha_valida:
-            raise CredenciaisInvalidas("Login ou senha inválidos")
+            return None, None if usuario is None else usuario.id
 
-        return IdentidadeAutenticada(usuario.id, usuario.login, usuario.papel)
+        return IdentidadeAutenticada(
+            usuario.id, usuario.login, usuario.papel
+        ), usuario.id
 
     def abrir_sessao(self, login, senha):
-        identidade = self.verificar_credenciais(login, senha)
+        identidade, usuario_id = self._verificar(login, senha)
+        self._registrar_evento(
+            EventoAcesso(
+                instante_utc=datetime.now(UTC),
+                acao=AcaoAcesso.AUTENTICACAO,
+                sucesso=identidade is not None,
+                usuario_id=usuario_id,
+            )
+        )
+        if identidade is None:
+            raise CredenciaisInvalidas("Login ou senha inválidos")
         token = secrets.token_urlsafe(32)
         with self._lock:
             self._sessoes[token] = (identidade.id, identidade.login)

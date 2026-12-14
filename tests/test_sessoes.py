@@ -26,7 +26,9 @@ def colecao(request, tmp_path):
 
 
 def criar_controles(colecao):
-    autenticacao = ControleAutenticacao(colecao.buscar_por_login)
+    autenticacao = ControleAutenticacao(
+        colecao.buscar_por_login, colecao.registrar_evento
+    )
     usuarios = ControleUsuarios(colecao, autenticacao.exigir_administrador)
     return autenticacao, usuarios
 
@@ -82,11 +84,18 @@ def deve_revogar_token_ao_encerrar_sessao(colecao):
         usuarios.listar(token)
 
 
+def deve_recusar_encerrar_token_desconhecido(colecao):
+    autenticacao, _ = criar_controles(colecao)
+
+    with pytest.raises(SessaoNecessaria):
+        autenticacao.encerrar_sessao("token-forjado")
+
+
 def deve_manter_sessoes_isoladas_por_controle(colecao):
     usuarios = ControleUsuarios(colecao, lambda _token: None)
     usuarios.inicializar_administrador(DadosCadastro("admin", "AdminSegura1!"))
-    primeira = ControleAutenticacao(colecao.buscar_por_login)
-    segunda = ControleAutenticacao(colecao.buscar_por_login)
+    primeira = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
+    segunda = ControleAutenticacao(colecao.buscar_por_login, colecao.registrar_evento)
     token = primeira.abrir_sessao("admin", "AdminSegura1!")
 
     with pytest.raises(SessaoNecessaria):
@@ -98,7 +107,9 @@ def deve_invalidar_sessao_se_conta_sumir_ou_trocar_id():
         "id-original", "admin", PasswordHasher().hash("AdminSegura1!"), Papel.ADMIN
     )
     estado = {"usuario": usuario}
-    autenticacao = ControleAutenticacao(lambda _login: estado["usuario"])
+    autenticacao = ControleAutenticacao(
+        lambda _login: estado["usuario"], lambda _evento: None
+    )
     token = autenticacao.abrir_sessao("admin", "AdminSegura1!")
     estado["usuario"] = Usuario("id-novo", "admin", "hash", Papel.ADMIN)
 

@@ -168,3 +168,25 @@ O sistema DEVE oferecer um procedimento local explícito para criar a primeira c
 - **GIVEN** um armazenamento com uma conta cadastrada
 - **WHEN** o operador tenta executar o procedimento inicial outra vez
 - **THEN** o sistema recusa o procedimento e preserva as contas já cadastradas
+
+### Requirement: RF08 — Registrar tentativas de autenticação
+
+O sistema DEVE gravar um evento por tentativa de abrir sessão processada com armazenamento disponível. O evento DEVE conter o instante em UTC, a ação de autenticação, o resultado e o identificador da conta quando ela for localizada. O evento NÃO DEVE conter o login informado, a senha, o hash ou o token da sessão.
+
+**Prioridade:** Essencial
+**Casos de uso:** UC03
+
+#### Scenario: Autenticação bem-sucedida
+- **GIVEN** uma conta cadastrada e o armazenamento de eventos disponível
+- **WHEN** a pessoa entra com suas credenciais válidas
+- **THEN** o sistema grava 1 evento de sucesso em UTC com o identificador da conta e estabelece a sessão
+
+#### Scenario: Autenticações rejeitadas
+- **GIVEN** uma tentativa com senha incorreta de uma conta existente e outra com login inexistente
+- **WHEN** o sistema processa as tentativas
+- **THEN** são gravados 2 eventos de rejeição, com o identificador apenas para a conta localizada, sem modificar a mensagem genérica de RF05 ou gravar credenciais
+
+#### Scenario: Falha ao gravar evento de autenticação
+- **GIVEN** credenciais válidas e uma falha de gravação no armazenamento de eventos
+- **WHEN** a pessoa tenta entrar
+- **THEN** a operação informa a falha de armazenamento, abre 0 sessões e preserva os eventos já gravados

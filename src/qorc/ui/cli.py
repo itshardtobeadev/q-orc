@@ -33,7 +33,9 @@ def main(argv=None):
         print("Não foi possível iniciar o armazenamento selecionado.")
         return 1
 
-    autenticacao = ControleAutenticacao(colecao.buscar_por_login)
+    autenticacao = ControleAutenticacao(
+        colecao.buscar_por_login, colecao.registrar_evento
+    )
     controle = ControleUsuarios(colecao, autenticacao.exigir_administrador)
     try:
         _executar_menu(autenticacao, controle)

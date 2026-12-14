@@ -6,7 +6,9 @@ from qorc.business.model.usuario import DadosCadastro
 
 
 def criar_contexto_administrativo(colecao):
-    autenticacao = ControleAutenticacao(colecao.buscar_por_login)
+    autenticacao = ControleAutenticacao(
+        colecao.buscar_por_login, colecao.registrar_evento
+    )
     usuarios = ControleUsuarios(colecao, autenticacao.exigir_administrador)
     if colecao.buscar_por_login("admin") is None:
         usuarios.inicializar_administrador(DadosCadastro("admin", "AdminSegura1!"))
