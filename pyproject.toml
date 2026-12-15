@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Framework de orquestração de programas quânticos"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["argon2-cffi==25.1.0"]
+dependencies = ["argon2-cffi==25.1.0", "cryptography==51.0.1"]
 
 [project.optional-dependencies]
 dev = ["pytest==9.2.0", "ruff==0.17.7"]
