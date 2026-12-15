@@ -9,6 +9,21 @@ class WorkflowInvalido(ValueError):
     """Definição de workflow inválida."""
 
 
+class WorkflowIndisponivel(LookupError):
+    """Workflow ausente ou fora do escopo do titular."""
+
+
+class ConflitoVersaoWorkflow(ValueError):
+    """A versão corrente diverge da esperada."""
+
+
+def _validar_unicode(texto):
+    try:
+        texto.encode("utf-8")
+    except UnicodeEncodeError:
+        raise WorkflowInvalido("texto deve conter apenas escalares Unicode") from None
+
+
 @dataclass(frozen=True, slots=True)
 class DefinicaoTarefa:
     id: str = field(repr=False)
@@ -17,6 +32,8 @@ class DefinicaoTarefa:
     dependencias: tuple[str, ...] = field(default=(), repr=False)
 
     def __post_init__(self):
+        if isinstance(self.id, str):
+            _validar_unicode(self.id)
         if not isinstance(self.id, str) or not self.id.strip():
             raise WorkflowInvalido("identificador de tarefa obrigatório")
         if (
@@ -24,6 +41,7 @@ class DefinicaoTarefa:
             or not self.programa_openqasm.strip()
         ):
             raise WorkflowInvalido("fonte OpenQASM obrigatória")
+        _validar_unicode(self.programa_openqasm)
         if type(self.shots) is not int or self.shots <= 0:
             raise WorkflowInvalido("shots deve ser inteiro positivo")
         if not isinstance(self.dependencias, (list, tuple)):
@@ -31,6 +49,8 @@ class DefinicaoTarefa:
         dependencias = tuple(self.dependencias)
         if any(not isinstance(item, str) or not item.strip() for item in dependencias):
             raise WorkflowInvalido("identificador de dependência inválido")
+        for item in dependencias:
+            _validar_unicode(item)
         object.__setattr__(self, "dependencias", dependencias)
 
 
@@ -43,8 +63,11 @@ class DefinicaoWorkflow:
     def __post_init__(self):
         if not isinstance(self.nome, str) or not self.nome.strip():
             raise WorkflowInvalido("nome do workflow obrigatório")
+        _validar_unicode(self.nome)
         if self.descricao is not None and not isinstance(self.descricao, str):
             raise WorkflowInvalido("descrição deve ser textual")
+        if self.descricao is not None:
+            _validar_unicode(self.descricao)
         if not isinstance(self.tarefas, (list, tuple)):
             raise WorkflowInvalido("tarefas devem ser uma sequência")
         tarefas = tuple(self.tarefas)
@@ -90,6 +113,7 @@ class Workflow:
             or not self.proprietario_id.strip()
         ):
             raise WorkflowInvalido("proprietário obrigatório")
+        _validar_unicode(self.proprietario_id)
         if not isinstance(self.definicao, DefinicaoWorkflow):
             raise WorkflowInvalido("definição de workflow inválida")
         if type(self.versao) is not int or self.versao < 1:
@@ -98,5 +122,28 @@ class Workflow:
             raise WorkflowInvalido("versão exige identificador de workflow")
         if self.id is None:
             object.__setattr__(self, "id", str(uuid4()))
-        elif not isinstance(self.id, str) or not self.id.strip():
+        elif isinstance(self.id, str):
+            _validar_unicode(self.id)
+            if not self.id.strip():
+                raise WorkflowInvalido("identificador de workflow inválido")
+        else:
             raise WorkflowInvalido("identificador de workflow inválido")
+
+
+@dataclass(frozen=True, slots=True)
+class AlteracaoWorkflow:
+    versao_esperada: int
+    definicao: DefinicaoWorkflow
+
+    def __post_init__(self):
+        if type(self.versao_esperada) is not int or self.versao_esperada < 1:
+            raise WorkflowInvalido("versão esperada deve ser inteira positiva")
+        if not isinstance(self.definicao, DefinicaoWorkflow):
+            raise WorkflowInvalido("definição de workflow inválida")
+
+
+@dataclass(frozen=True, slots=True)
+class ResumoWorkflow:
+    id: str
+    nome: str
+    versao: int

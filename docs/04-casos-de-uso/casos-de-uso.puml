@@ -6,16 +6,36 @@ actor "Pessoa com conta" as Pessoa
 actor "Administrador" as Administrador
 actor "Usuário comum" as Usuario
 actor "Operador da instalação" as Operador
+actor "Backend de execução\n(planejado)" as Backend
 
 Pessoa <|-- Administrador
 Pessoa <|-- Usuario
 
-rectangle "q-orc — gerenciamento de usuários" {
-    usecase "UC01 Cadastrar usuário" as UC01
-    usecase "UC02 Listar usuários" as UC02
-    usecase "UC03 Autenticar" as UC03
-    usecase "UC04 Encerrar sessão" as UC04
-    usecase "UC05 Inicializar administrador" as UC05
+rectangle "q-orc" {
+    package "Contas e sessões" {
+        usecase "UC01 Cadastrar usuário" as UC01
+        usecase "UC02 Listar usuários" as UC02
+        usecase "UC03 Autenticar" as UC03
+        usecase "UC04 Encerrar sessão" as UC04
+        usecase "UC05 Inicializar administrador" as UC05
+    }
+
+    package "Workflows" {
+        usecase "UC06 Criar workflow" as UC06
+        usecase "UC07 Consultar workflows\n(listar, detalhar, contar)" as UC07
+        usecase "UC08 Atualizar workflow" as UC08
+        usecase "UC09 Excluir workflow" as UC09
+    }
+
+    package "Capacidades planejadas" #LightGray {
+        usecase "Emitir relatório de acessos" as Relatorio
+        usecase "Desfazer a última atualização\ndo workflow" as Desfazer
+        usecase "Gerenciar recursos de execução" as Recursos
+        usecase "Consultar recursos de execução" as ConsultarRecursos
+        usecase "Submeter job" as Submeter
+        usecase "Acompanhar estado do job" as Acompanhar
+        usecase "Recuperar resultados do job" as Resultados
+    }
 }
 
 Administrador --> UC01
@@ -23,4 +43,20 @@ Administrador --> UC02
 Pessoa --> UC03
 Pessoa --> UC04
 Operador --> UC05
+
+Pessoa --> UC06
+Pessoa --> UC07
+Pessoa --> UC08
+Pessoa --> UC09
+
+Administrador --> Relatorio
+Administrador --> Recursos
+Pessoa --> ConsultarRecursos
+Pessoa --> Desfazer
+Pessoa --> Submeter
+Pessoa --> Acompanhar
+Pessoa --> Resultados
+Submeter -- Backend
+Acompanhar -- Backend
+Resultados -- Backend
 @enduml

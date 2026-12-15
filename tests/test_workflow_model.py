@@ -229,3 +229,31 @@ def deve_ocultar_programa_da_representacao_publica():
     assert QASM_BELL not in repr(tarefa)
     assert QASM_BELL not in repr(definicao)
     assert QASM_BELL not in repr(workflow)
+
+
+@pytest.mark.parametrize(
+    "construir",
+    [
+        lambda: DefinicaoTarefa("\ud800\udc00", QASM_BELL, 32),
+        lambda: DefinicaoTarefa("bell", QASM_BELL + "\ud800\udc00", 32),
+        lambda: DefinicaoTarefa("bell", QASM_BELL, 32, ["\ud800\udc00"]),
+        lambda: DefinicaoWorkflow(
+            "\ud800\udc00", [DefinicaoTarefa("bell", QASM_BELL, 32)]
+        ),
+        lambda: DefinicaoWorkflow(
+            "Bell", [DefinicaoTarefa("bell", QASM_BELL, 32)], "\ud800\udc00"
+        ),
+        lambda: Workflow(
+            "\ud800\udc00",
+            DefinicaoWorkflow("Bell", [DefinicaoTarefa("bell", QASM_BELL, 32)]),
+        ),
+        lambda: Workflow(
+            "owner",
+            DefinicaoWorkflow("Bell", [DefinicaoTarefa("bell", QASM_BELL, 32)]),
+            "\ud800\udc00",
+        ),
+    ],
+)
+def deve_recusar_surrogates_em_textos_do_modelo(construir):
+    with pytest.raises(WorkflowInvalido, match="Unicode"):
+        construir()
