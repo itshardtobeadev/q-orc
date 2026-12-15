@@ -2,7 +2,7 @@
 
 ## 1. Modelo, proteção e persistência
 
-- [ ] 1. Modelar `Workflow` e suas tarefas imutáveis e cobrir as validações de campos e do grafo com testes.
+- [x] 1. Modelar `Workflow` e suas tarefas imutáveis e cobrir as validações de campos e do grafo com testes.
 - [ ] 2. Implementar o CRUD em RAM com testes de sessão, propriedade, versão e concorrência.
 - [ ] 3. Implementar o envelope de criptografia autenticada e testar chave ausente ou inválida, adulteração e troca de payload entre linhas.
 - [ ] 4. Implementar a coleção SQLite e o verificador de chave do banco em transação, com testes de chave diferente, reabertura, integridade referencial e preservação da base anterior.
