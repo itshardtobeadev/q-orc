@@ -1,0 +1,89 @@
+"""Fachada local para a composição ativa dos controles de negócio."""
+
+from threading import Lock
+
+
+class FacadeSingletonController:
+    _lock_composicao = Lock()
+
+    def __init__(self, *_args, **_kwargs):
+        raise RuntimeError("construa a fachada com compor")
+
+    @classmethod
+    def compor(cls, autenticacao, controle_usuarios, controle_workflows):
+        fachada = object.__new__(cls)
+        fachada._autenticacao = autenticacao
+        fachada._controle_usuarios = controle_usuarios
+        fachada._controle_workflows = controle_workflows
+        fachada._ativa = False
+        return fachada
+
+    def __enter__(self):
+        if not self._lock_composicao.acquire(blocking=False):
+            raise RuntimeError("já existe uma composição ativa")
+        self._ativa = True
+        return self
+
+    def __exit__(self, *_args):
+        self._ativa = False
+        self._lock_composicao.release()
+
+    def _exigir_ativa(self):
+        if not self._ativa:
+            raise RuntimeError("fachada fora da composição ativa")
+
+    def abrir_sessao(self, login, senha):
+        self._exigir_ativa()
+        return self._autenticacao.abrir_sessao(login, senha)
+
+    def encerrar_sessao(self, token):
+        self._exigir_ativa()
+        return self._autenticacao.encerrar_sessao(token)
+
+    def exigir_identidade(self, token):
+        self._exigir_ativa()
+        return self._autenticacao.exigir_identidade(token)
+
+    def exigir_administrador(self, token):
+        self._exigir_ativa()
+        return self._autenticacao.exigir_administrador(token)
+
+    def inicializar_administrador(self, dados):
+        self._exigir_ativa()
+        return self._controle_usuarios.inicializar_administrador(dados)
+
+    def cadastrar(self, token, dados):
+        self._exigir_ativa()
+        return self._controle_usuarios.cadastrar(token, dados)
+
+    def listar(self, token):
+        self._exigir_ativa()
+        return self._controle_usuarios.listar(token)
+
+    def criar_workflow(self, token, definicao):
+        self._exigir_ativa()
+        return self._controle_workflows.criar_workflow(token, definicao)
+
+    def listar_workflows(self, token):
+        self._exigir_ativa()
+        return self._controle_workflows.listar_workflows(token)
+
+    def consultar_workflow(self, token, workflow_id):
+        self._exigir_ativa()
+        return self._controle_workflows.consultar_workflow(token, workflow_id)
+
+    def atualizar_workflow(self, token, workflow_id, alteracao):
+        self._exigir_ativa()
+        return self._controle_workflows.atualizar_workflow(
+            token, workflow_id, alteracao
+        )
+
+    def excluir_workflow(self, token, workflow_id, versao_esperada):
+        self._exigir_ativa()
+        return self._controle_workflows.excluir_workflow(
+            token, workflow_id, versao_esperada
+        )
+
+    def contar_workflows(self, token):
+        self._exigir_ativa()
+        return self._controle_workflows.contar_workflows(token)

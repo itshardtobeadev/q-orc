@@ -13,6 +13,7 @@
 | Hash de senha | Valor derivado da senha por um algoritmo de armazenamento de senhas. Permite verificar uma tentativa de autenticação. |
 | Job | Instância submetida de um workflow, com estado e resultados próprios. |
 | Login | Identificador único usado para entrar no sistema. As regras de formato estão no RF02. |
+| OpenQASM | Linguagem para descrever programas quânticos. As tarefas do q-orc guardam o texto da definição no formato OpenQASM 3.0. |
 | Orquestrador | Componente que coordena o ciclo de vida dos jobs e das tarefas. |
 | Papel | Conjunto de permissões de uma conta. Os papéis iniciais são `ADMIN` e `USER`. |
 | Provedor | Serviço que oferece acesso a recursos de computação quântica. O fabricante é quem produz o hardware. |
@@ -24,4 +25,5 @@
 | Tarefa | Unidade de trabalho definida em um workflow. |
 | Token de sessão | Identificador opaco usado para vincular uma operação à sessão ativa. |
 | Usuário comum | Usuário com papel `USER`, com acesso às operações da sua conta. |
-| Workflow | Definição reutilizável das tarefas e das dependências entre elas. |
+| Versão de workflow | Número que identifica a revisão corrente de uma definição e permite detectar alterações feitas após uma consulta. |
+| Workflow | Definição reutilizável de trabalho quântico com proprietário, tarefas com programas e shots, e dependências entre tarefas. |
