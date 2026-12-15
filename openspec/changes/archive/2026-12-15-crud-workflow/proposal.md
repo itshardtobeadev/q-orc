@@ -9,7 +9,7 @@ A primeira entrega identifica usuários e protege o acesso ao sistema. Para prep
 - Criar, consultar, listar, atualizar e excluir workflows pela CLI. A sessão identifica o proprietário e limita o acesso e a contagem à sua conta.
 - Validar a estrutura das tarefas e das dependências. Controlar edições e exclusões pela versão corrente da definição.
 - Usar a `FacadeSingletonController` como fachada única no processo. Manter o mesmo contrato de negócio em RAM e SQLite, com proteção autenticada das definições no SQLite.
-- Entregar a documentação da Sprint 3. O [cronograma do professor](../../../docs/00-entregas.md) define os artefatos e o [design](design.md) descreve as decisões da proposta.
+- Entregar a documentação da Sprint 3. O [cronograma do professor](../../../../docs/00-entregas.md) define os artefatos e o [design](design.md) descreve as decisões da proposta.
 
 ## Capabilities
 
