@@ -1,0 +1,26 @@
+@startuml
+title Implantação local da Sprint 3
+left to right direction
+
+actor "Pessoa" as Pessoa
+actor "Operador da instalação" as Operador
+
+node "Computador local" {
+    artifact "Terminal" as Terminal
+    node "Processo Python q-orc" {
+        component "CLI, fachada e controles" as App
+        component "Sessões e armazenamento RAM" as Memoria
+        component "Biblioteca SQLite e criptografia" as Persistencia
+    }
+    artifact "Arquivo JSON da definição" as JSON
+    database "Arquivo SQLite\ncontas, eventos, workflows,\nverificador da chave" as Banco
+}
+
+Pessoa --> Terminal
+Terminal --> App : entrada e saída
+Operador --> Terminal : configura QORC_CHAVE_WORKFLOW
+App --> JSON : lê na criação e atualização
+App --> Memoria : sessões e modo RAM
+App --> Persistencia : modo --sqlite
+Persistencia --> Banco : leitura e escrita local
+@enduml

@@ -1,0 +1,24 @@
+@startuml
+title Arquitetura lógica da Sprint 3
+skinparam componentStyle rectangle
+
+actor "Pessoa no terminal" as Pessoa
+
+rectangle "q-orc · aplicação local" {
+    component "CLI e composição\nqorc.ui" as CLI
+    component "FacadeSingletonController" as Fachada
+    component "Controles de autenticação,\nusuários e workflows" as Controles
+    component "Modelo e validação\nqorc.business.model" as Modelo
+    component "Coleções RAM ou SQLite\nqorc.infra" as Colecoes
+    component "CodificadorWorkflow\nAES-256-GCM" as Cifra
+}
+
+Pessoa --> CLI : interage
+CLI --> Fachada : chama operações
+CLI ..> Colecoes : configura o armazenamento
+Fachada --> Controles : delega
+Controles --> Modelo : aplica regras
+Controles --> Colecoes : usa operações injetadas
+Colecoes ..> Modelo : armazena e recupera
+Colecoes --> Cifra : no modo SQLite
+@enduml

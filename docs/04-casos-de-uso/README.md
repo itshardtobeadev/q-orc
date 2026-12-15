@@ -1,19 +1,25 @@
-# Casos de uso de gerenciamento de usuários
+# Casos de uso
 
 ## 6.1 Diagrama de casos de uso
 
-[Diagrama UML em PlantUML](casos-de-uso.puml)
+[Diagrama geral em PlantUML](casos-de-uso.puml)
 
-Usuário comum e administrador podem autenticar e encerrar a própria sessão. Cadastro e listagem exigem papel administrativo. A inicialização é uma operação local separada, disponível enquanto o armazenamento selecionado estiver vazio.
+A Sprint 3 cobre o gerenciamento de contas, autenticação e gerenciamento de workflows locais. O operador da instalação pode inicializar o primeiro administrador com o armazenamento vazio. As operações protegidas exigem sessão. Administradores cadastram e listam contas. Administradores e usuários comuns gerenciam os próprios workflows.
+
+O diagrama marca as capacidades planejadas em um grupo próprio. A [visão do sistema](../01-visao.md) descreve o escopo dessas capacidades.
 
 ## Índice e rastreabilidade
 
-| Caso de uso | Ator principal | Requisitos |
-|---|---|---|
-| UC01 Cadastrar usuário | Administrador | RF01, RF02, RF03, NF-SEG-01, NF-CON-01, NF-MAN-01 |
-| UC02 Listar usuários | Administrador | RF04, NF-SEG-01, NF-CON-01, NF-MAN-01, NF-USA-01 |
-| UC03 Autenticar | Administrador, usuário comum | RF05, RF08, NF-SEG-01 |
-| UC04 Encerrar sessão | Administrador, usuário comum | RF06 |
-| UC05 Inicializar administrador | Operador da instalação | RF02, RF03, RF07, NF-SEG-01, NF-CON-01, NF-MAN-01 |
+| Caso de uso | Ator principal | Requisitos | Descrição detalhada |
+|---|---|---|---|
+| UC01 Cadastrar usuário | Administrador | RF01, RF02, RF03, NF-SEG-01, NF-CON-01, NF-MAN-01 | — |
+| UC02 Listar usuários | Administrador | RF04, NF-SEG-01, NF-CON-01, NF-MAN-01, NF-USA-01 | — |
+| UC03 Autenticar | Pessoa com conta | RF05, RF08, NF-SEG-01 | [UC03](UC03-autenticar.md) |
+| UC04 Encerrar sessão | Pessoa com conta | RF06 | — |
+| UC05 Inicializar administrador | Operador da instalação | RF02, RF03, RF07, NF-SEG-01, NF-CON-01, NF-MAN-01 | — |
+| UC06 Criar workflow | Pessoa com conta | RF09, RF14, NF-SEG-02 | [UC06](UC06-criar-workflow.md) |
+| UC07 Consultar workflows | Pessoa com conta | RF10, RF13, NF-SEG-02 | — |
+| UC08 Atualizar workflow | Pessoa com conta | RF11, RF14, NF-SEG-02 | [UC08](UC08-atualizar-workflow.md) |
+| UC09 Excluir workflow | Pessoa com conta | RF12, NF-SEG-02 | — |
 
-Cadastro e listagem são o núcleo da S1. A CLI da S2 acrescenta a inicialização do administrador, o login e o encerramento da sessão. A listagem é acessível em uma seleção do menu após a autenticação administrativa.
+UC07 reúne a listagem, a consulta detalhada e a contagem no escopo da conta autenticada. Os [requisitos e cenários de aceitação](../../openspec/specs/) ficam no OpenSpec.

@@ -38,24 +38,24 @@ Quem executa o mesmo trabalho em mais de um simulador precisa lidar com APIs, es
 
 ### 2.3 Visão geral do sistema
 
-A primeira entrega permite cadastrar e listar contas, autenticar usuários, restringir operações por papel e registrar eventos de acesso. Nas próximas etapas, um usuário poderá definir workflows com tarefas e dependências, submeter jobs, acompanhar estados e recuperar resultados. Um escalonador escolherá recursos compatíveis. O acesso aos workflows e aos jobs será limitado a seu proprietário, conforme as permissões do sistema.
+A primeira entrega permite cadastrar e listar contas, autenticar usuários, restringir operações por papel e registrar eventos de acesso. A Sprint 3 acrescenta o gerenciamento das definições de workflows por proprietário. Cada definição reúne programas OpenQASM, shots e dependências entre tarefas. Nas próximas etapas, o usuário poderá submeter jobs, acompanhar estados e recuperar resultados. Um escalonador escolherá recursos compatíveis, e o acesso a cada job respeitará as permissões da conta proprietária.
 
 As primeiras integrações de execução usarão backends de simulação local para verificar circuitos e dependências clássicas entre tarefas. O framework terá contratos para estender os backends e as políticas de escalonamento. A integração a QPUs remotas faz parte do objetivo de longo prazo. Comunicação quântica entre QPUs, execução distribuída de estados, circuit cutting e computação quântica cega ou verificável ficam fora do escopo inicial.
 
-O núcleo especificado em detalhe nesta etapa é o gerenciamento de usuários, conforme a primeira entrega do cronograma. As demais capacidades orientam o produto e serão detalhadas nas etapas previstas.
+O núcleo especificado em detalhe cobre o gerenciamento de usuários e o CRUD de workflows. As demais capacidades orientam o produto e serão detalhadas nas etapas previstas.
 
 ### 2.4 Usuários do sistema
 
 | Papel | Uso do sistema |
 |---|---|
-| Administrador (`ADMIN`) | Mantém as contas. Nas etapas previstas, também gerencia recursos e consulta estatísticas de acesso. |
-| Usuário comum (`USER`) | Acessa sua conta. Nas etapas previstas, usa recursos de execução e gerencia os próprios workflows e jobs. |
+| Administrador (`ADMIN`) | Mantém as contas e gerencia seus próprios workflows. Nas etapas previstas, também gerencia recursos e consulta estatísticas de acesso. |
+| Usuário comum (`USER`) | Acessa sua conta e gerencia seus workflows. Nas etapas previstas, usa recursos de execução e acompanha seus jobs. |
 
 O operador da instalação inicia explicitamente a primeira conta administrativa. Depois disso, o acesso às funções administrativas passa pela autenticação e pela autorização no sistema.
 
 ### 2.5 Suposições e restrições gerais
 
 - A primeira entrega é operada localmente pela CLI. A API HTTP é a interface pública planejada para aplicações remotas. A CLI e o SDK poderão usar essa API para acessar o mesmo núcleo de negócio.
-- Na primeira entrega, o armazenamento pode ser escolhido entre RAM e SQLite ao iniciar. Em RAM, os registros se perdem ao encerrar o processo.
+- O armazenamento pode ser escolhido entre RAM e SQLite ao iniciar. Em RAM, os registros duram até o encerramento do processo. Em SQLite, a recuperação do conteúdo dos workflows exige a chave configurada para o banco.
 - Login e senha seguem as regras do [cronograma](00-entregas.md). A senha deve ficar protegida desde o primeiro armazenamento.
 - O projeto assume que o operador pode executar o procedimento inicial e proteger o ambiente local. A aceitação acadêmica do trabalho individual e da prototipação exploratória segue pendente de confirmação.
