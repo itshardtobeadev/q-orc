@@ -69,6 +69,12 @@ class ControleAutenticacao:
         return token
 
     def exigir_administrador(self, token):
+        identidade = self.exigir_identidade(token)
+        if identidade.papel is not Papel.ADMIN:
+            raise PermissaoNegada("operação restrita a administradores")
+        return identidade
+
+    def exigir_identidade(self, token):
         if not isinstance(token, str):
             raise SessaoNecessaria("sessão necessária")
         with self._lock:
@@ -82,8 +88,6 @@ class ControleAutenticacao:
             with self._lock:
                 self._sessoes.pop(token, None)
             raise SessaoNecessaria("sessão necessária")
-        if usuario.papel is not Papel.ADMIN:
-            raise PermissaoNegada("operação restrita a administradores")
         return IdentidadeAutenticada(usuario.id, usuario.login, usuario.papel)
 
     def encerrar_sessao(self, token):
