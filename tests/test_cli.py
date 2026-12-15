@@ -1,7 +1,13 @@
 import warnings
 from getpass import GetPassWarning
+from uuid import UUID
 
+from qorc.business.model import workflow as modelo_workflow
 from qorc.business.model.erros import FalhaArmazenamento, SessaoNecessaria
+from qorc.business.model.workflow import (
+    ConflitoVersaoWorkflow,
+    WorkflowIndisponivel,
+)
 from qorc.ui import cli
 
 
@@ -153,7 +159,7 @@ def deve_ignorar_sessao_revogada_antes_do_encerramento(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
     monkeypatch.setattr(cli, "_entrar", lambda _auth: "token-revogado")
 
-    cli._executar_menu(Autenticacao(), object())
+    cli._executar_menu(Autenticacao())
 
     assert "Até logo." in capsys.readouterr().out
 
@@ -290,3 +296,142 @@ def deve_encerrar_sem_traceback_quando_entrada_termina(monkeypatch, capsys):
     saida = capsys.readouterr().out
     assert "Operação encerrada." in saida
     assert "Traceback" not in saida
+
+
+def deve_integrar_crud_workflow_ram_com_json_e_versao(monkeypatch, capsys, tmp_path):
+    workflow_id = "12345678-1234-5678-1234-567812345678"
+    monkeypatch.setattr(
+        modelo_workflow, "uuid4", lambda: UUID("12345678-1234-5678-1234-567812345678")
+    )
+    definicao = tmp_path / "workflow.json"
+    definicao.write_text(
+        '{"nome":"Bell\\u001b[31m","descricao":"descrição",'
+        '"tarefas":[{"id":"bell","programa_openqasm":"OPENQASM 3;\\n",'
+        '"shots":32,"dependencias":[]}]}'
+    )
+    respostas = iter(
+        [
+            "1",
+            "ana",
+            "2",
+            "ana",
+            "6",
+            str(definicao),
+            "7",
+            "8",
+            workflow_id,
+            "9",
+            workflow_id,
+            "1",
+            str(definicao),
+            "8",
+            workflow_id,
+            "10",
+            workflow_id,
+            "2",
+            "11",
+            "0",
+        ]
+    )
+    senhas = iter(["SenhaSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
+
+    cli.main([])
+
+    saida = capsys.readouterr().out
+    assert f"Workflow criado: {workflow_id}" in saida
+    assert '"nome": "Bell\\u001b[31m"' in saida
+    assert "Workflow atualizado: versão 2." in saida
+    assert "Workflow excluído." in saida
+    assert "Workflows: 0" in saida
+    assert "\x1b" not in saida
+    assert "descri\\u00e7\\u00e3o" in saida
+
+
+def deve_validar_sessao_antes_de_solicitar_caminho(monkeypatch, capsys):
+    respostas = iter(["6", "0"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+
+    def nao_deve_abrir_arquivo(_caminho):
+        raise AssertionError("sem sessão não pode ler JSON")
+
+    monkeypatch.setattr(cli, "_ler_definicao_json", nao_deve_abrir_arquivo)
+    cli.main([])
+
+    saida = capsys.readouterr().out
+    assert "Autenticação necessária." in saida
+    assert "Entrada inválida; operação de workflow" not in saida
+
+
+def deve_recusar_arquivo_json_invalido_sem_expor_detalhes(
+    monkeypatch, capsys, tmp_path
+):
+    caminho = tmp_path / "invalido.json"
+    caminho.write_text("{ segredo")
+    respostas = iter(["1", "ana", "2", "ana", "6", str(caminho), "0"])
+    senhas = iter(["SenhaSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
+
+    cli.main([])
+
+    saida = capsys.readouterr().out
+    assert "Entrada inválida; operação de workflow não concluída." in saida
+    assert "segredo" not in saida
+
+
+def deve_exibir_erros_de_versao_e_workflow_ausente(monkeypatch, capsys, tmp_path):
+    class Fachada:
+        def exigir_identidade(self, _token):
+            return object()
+
+        def atualizar_workflow(self, *_args):
+            raise ConflitoVersaoWorkflow("mensagem interna")
+
+        def consultar_workflow(self, *_args):
+            raise WorkflowIndisponivel("mensagem interna")
+
+    definicao = tmp_path / "válida.json"
+    definicao.write_text(
+        '{"nome":"N","tarefas":[{"id":"t","programa_openqasm":"q","shots":1}]}'
+    )
+    respostas = iter(["id-1", "1", str(definicao), "id-404"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+
+    cli._operar_workflow(Fachada(), "token", "9")
+    cli._operar_workflow(Fachada(), "token", "8")
+
+    saida = capsys.readouterr().out
+    assert "Conflito de versão; workflow não foi alterado." in saida
+    assert "Workflow indisponível." in saida
+    assert "mensagem interna" not in saida
+
+
+def deve_recusar_variacoes_invalidas_de_json_e_versao(monkeypatch, capsys, tmp_path):
+    class Fachada:
+        def exigir_identidade(self, _token):
+            return object()
+
+    conteudos = [
+        '{"nome":"N","tarefas":[],"campo":"extra"}',
+        '{"nome":"N","tarefas":"inválidas"}',
+        '{"nome":"N","tarefas":[{"id":"t","programa_openqasm":"q",'
+        '"shots":1,"desconhecido":true}]}',
+        '{"nome":"N","tarefas":[]}',
+    ]
+    caminhos = []
+    for indice, conteudo in enumerate(conteudos):
+        caminho = tmp_path / f"invalido-{indice}.json"
+        caminho.write_text(conteudo)
+        caminhos.append(str(caminho))
+    respostas = iter([*caminhos, "id-1", "não-é-número"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+
+    for caminho in caminhos:
+        cli._operar_workflow(Fachada(), "token", "6")
+    cli._operar_workflow(Fachada(), "token", "9")
+
+    saida = capsys.readouterr().out
+    assert "Workflow inválido: workflow deve conter tarefas." in saida
+    assert saida.count("Entrada inválida; operação de workflow não concluída.") == 4
