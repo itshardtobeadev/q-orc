@@ -165,10 +165,10 @@ def deve_ignorar_sessao_revogada_antes_do_encerramento(monkeypatch, capsys):
 
 
 def deve_recusar_inicio_quando_sqlite_falha(monkeypatch, capsys):
-    def armazenamento_com_falha(_caminho):
+    def armazenamento_com_falha(_caminho, _chave=None):
         raise FalhaArmazenamento("indisponível")
 
-    monkeypatch.setattr(cli, "ColecaoUsuariosSQLite", armazenamento_com_falha)
+    monkeypatch.setattr(cli, "FabricaRepositoriosSQLite", armazenamento_com_falha)
     assert cli.main(["--sqlite", "banco.db"]) == 1
     assert (
         "Não foi possível iniciar o armazenamento selecionado."
@@ -435,3 +435,142 @@ def deve_recusar_variacoes_invalidas_de_json_e_versao(monkeypatch, capsys, tmp_p
     saida = capsys.readouterr().out
     assert "Workflow inválido: workflow deve conter tarefas." in saida
     assert saida.count("Entrada inválida; operação de workflow não concluída.") == 4
+
+
+def deve_exportar_relatorio_html_com_cli_real(monkeypatch, capsys, tmp_path):
+    destino = tmp_path / "acessos.html"
+    respostas = iter(
+        [
+            "1",
+            "ana",
+            "2",
+            "ana",
+            "12",
+            "2000-01-01",
+            "2100-01-01",
+            "html",
+            str(destino),
+            "0",
+        ]
+    )
+    senhas = iter(["SenhaSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
+    assert cli.main([]) == 0
+    assert "Relatório salvo" in capsys.readouterr().out
+    assert "Autenticações aceitas" in destino.read_text(encoding="utf-8")
+
+
+def deve_exibir_diagnostico_de_relatorio_com_verbose(monkeypatch, capsys, tmp_path):
+    destino = tmp_path / "verbose.html"
+    respostas = iter(
+        [
+            "1",
+            "ana",
+            "2",
+            "ana",
+            "12",
+            "2000-01-01",
+            "2100-01-01",
+            "html",
+            str(destino),
+            "0",
+        ]
+    )
+    senhas = iter(["SenhaSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
+    assert cli.main(["--verbose"]) == 0
+    assert "Relatório de acessos gerado" in capsys.readouterr().err
+
+
+def deve_recusar_relatorio_sem_permissao_antes_dos_prompts(monkeypatch, capsys):
+    respostas = iter(["12", "0"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    cli.main([])
+    saida = capsys.readouterr().out
+    assert "Autenticação necessária." in saida
+    assert "Data inicial" not in saida
+
+
+def deve_impedir_sobrescrita_de_relatorio(monkeypatch, capsys, tmp_path):
+    destino = tmp_path / "existente.html"
+    destino.write_bytes(b"original")
+    respostas = iter(
+        [
+            "1",
+            "ana",
+            "2",
+            "ana",
+            "12",
+            "2000-01-01",
+            "2100-01-01",
+            "html",
+            str(destino),
+            "0",
+        ]
+    )
+    senhas = iter(["SenhaSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
+    cli.main([])
+    assert destino.read_bytes() == b"original"
+    assert "Relatório não gerado" in capsys.readouterr().out
+
+
+def deve_tratar_falha_de_io_sem_arquivo_parcial(monkeypatch, capsys, tmp_path):
+    destino = tmp_path / "inexistente" / "relatorio.html"
+    respostas = iter(
+        [
+            "1",
+            "ana",
+            "2",
+            "ana",
+            "12",
+            "2000-01-01",
+            "2100-01-01",
+            "html",
+            str(destino),
+            "0",
+        ]
+    )
+    senhas = iter(["SenhaSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
+    cli.main([])
+    assert not destino.parent.exists()
+    assert "Relatório não gerado" in capsys.readouterr().out
+
+
+def deve_recusar_datas_fora_do_formato_iso_ou_periodo_invalido(monkeypatch, capsys):
+    class Fachada:
+        def exigir_administrador(self, _token):
+            return None
+
+        def gerar_relatorio(self, *_args):
+            raise AssertionError("não deve gerar com entrada inválida")
+
+    for entrada in (
+        ["20260101", "2026-01-02"],
+        ["2026-02-02", "2026-01-01"],
+    ):
+        respostas = iter(entrada)
+        monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+        cli._gerar_relatorio(Fachada(), "token")
+
+    saida = capsys.readouterr().out
+    assert saida.count("Relatório não gerado") == 2
+
+
+def deve_recusar_formato_desconhecido(monkeypatch, capsys):
+    class Fachada:
+        def exigir_administrador(self, _token):
+            return None
+
+        def gerar_relatorio(self, *_args):
+            raise AssertionError("não deve gerar formato desconhecido")
+
+    respostas = iter(["2026-01-01", "2026-02-01", "docx"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    cli._gerar_relatorio(Fachada(), "token")
+    assert "Relatório não gerado" in capsys.readouterr().out
