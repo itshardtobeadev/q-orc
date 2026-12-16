@@ -4,12 +4,16 @@ from threading import Lock
 
 from qorc.business.model.erros import InicializacaoRecusada, LoginDuplicado
 from qorc.business.model.evento_acesso import EventoAcesso
+from qorc.business.repositorios import RepositorioEventosAcesso
+from qorc.infra.eventos_ram import ColecaoEventosRAM
 
 
 class ColecaoUsuariosRAM:
-    def __init__(self):
+    def __init__(self, repositorio_eventos: RepositorioEventosAcesso | None = None):
         self._usuarios = {}
-        self._eventos = []
+        if repositorio_eventos is None:
+            repositorio_eventos = ColecaoEventosRAM()
+        self._repositorio_eventos = repositorio_eventos
         self._lock = Lock()
 
     def obter_todos(self):
@@ -33,5 +37,4 @@ class ColecaoUsuariosRAM:
             self._usuarios[usuario.login] = usuario
 
     def registrar_evento(self, evento: EventoAcesso):
-        with self._lock:
-            self._eventos.append(evento)
+        self._repositorio_eventos.registrar_evento(evento)
