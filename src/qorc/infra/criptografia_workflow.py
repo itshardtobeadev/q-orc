@@ -8,11 +8,16 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from qorc.business.model.erros import FalhaArmazenamento
-from qorc.business.model.workflow import DefinicaoTarefa, DefinicaoWorkflow
+from qorc.business.model.workflow import (
+    DefinicaoTarefa,
+    DefinicaoWorkflow,
+    MementoWorkflow,
+)
 
 _VERSAO_ENVELOPE = 1
 _TAMANHO_NONCE = 12
 _CONTEXTO_DEFINICAO = b"q-orc/workflow/definition/v1"
+_CONTEXTO_MEMENTO = b"q-orc/workflow/memento/v1"
 _CONTEXTO_VERIFICADOR = b"q-orc/workflow/key-check/v1"
 _VALOR_VERIFICADOR = b"q-orc workflow key check v1"
 
@@ -44,28 +49,14 @@ class CodificadorWorkflow:
     def cifrar_definicao(self, workflow) -> bytes:
         self.exigir_chave()
         try:
-            definicao = workflow.definicao
-            objeto = {
-                "nome": definicao.nome,
-                "descricao": definicao.descricao,
-                "tarefas": [
-                    {
-                        "id": tarefa.id,
-                        "programa_openqasm": tarefa.programa_openqasm,
-                        "shots": tarefa.shots,
-                        "dependencias": list(tarefa.dependencias),
-                    }
-                    for tarefa in definicao.tarefas
-                ],
-            }
-            texto = json.dumps(objeto, ensure_ascii=True, separators=(",", ":"))
+            texto = _json_definicao(workflow.definicao)
             aad = _dados_associados(
                 _CONTEXTO_DEFINICAO,
                 workflow.proprietario_id,
                 workflow.id,
                 workflow.versao,
             )
-            return self._cifrar(texto.encode("utf-8"), aad)
+            return self._cifrar(texto, aad)
         except (AttributeError, TypeError, ValueError, UnicodeError):
             raise FalhaArmazenamento("definição de workflow inválida") from None
 
@@ -79,38 +70,32 @@ class CodificadorWorkflow:
                 _CONTEXTO_DEFINICAO, proprietario_id, workflow_id, versao
             )
             dados = self._decifrar(payload, aad)
-            objeto = json.loads(dados.decode("utf-8"))
-            if not isinstance(objeto, dict) or set(objeto) != {
-                "nome",
-                "descricao",
-                "tarefas",
-            }:
-                raise ValueError
-            tarefas_json = objeto["tarefas"]
-            if not isinstance(tarefas_json, list):
-                raise ValueError
-            tarefas = []
-            for tarefa in tarefas_json:
-                if not isinstance(tarefa, dict) or set(tarefa) != {
-                    "id",
-                    "programa_openqasm",
-                    "shots",
-                    "dependencias",
-                }:
-                    raise ValueError
-                if not isinstance(tarefa["dependencias"], list):
-                    raise ValueError
-                tarefas.append(
-                    DefinicaoTarefa(
-                        tarefa["id"],
-                        tarefa["programa_openqasm"],
-                        tarefa["shots"],
-                        tarefa["dependencias"],
-                    )
-                )
-            return DefinicaoWorkflow(objeto["nome"], tarefas, objeto["descricao"])
+            return _definicao_de_json(dados)
         except (InvalidTag, TypeError, ValueError, UnicodeError, KeyError):
             raise FalhaArmazenamento("definição de workflow indisponível") from None
+
+    def cifrar_memento(self, memento: MementoWorkflow, identidade) -> bytes:
+        self.exigir_chave()
+        try:
+            proprietario_id, workflow_id, versao = identidade
+            texto = _json_definicao(memento.definicao)
+            aad = _dados_associados(
+                _CONTEXTO_MEMENTO, proprietario_id, workflow_id, versao
+            )
+            return self._cifrar(texto, aad)
+        except (AttributeError, TypeError, ValueError, UnicodeError):
+            raise FalhaArmazenamento("memento de workflow inválido") from None
+
+    def decifrar_memento(self, identidade, envelope: bytes) -> MementoWorkflow:
+        self.exigir_chave()
+        try:
+            proprietario_id, workflow_id, versao = identidade
+            aad = _dados_associados(
+                _CONTEXTO_MEMENTO, proprietario_id, workflow_id, versao
+            )
+            return MementoWorkflow(_definicao_de_json(self._decifrar(envelope, aad)))
+        except (InvalidTag, TypeError, ValueError, UnicodeError, KeyError):
+            raise FalhaArmazenamento("memento de workflow indisponível") from None
 
     def criar_verificador(self) -> bytes:
         self.exigir_chave()
@@ -141,6 +126,56 @@ class CodificadorWorkflow:
         return AESGCM(self._chave_decodificada).decrypt(
             nonce, envelope[1 + _TAMANHO_NONCE :], dados_associados
         )
+
+
+def _json_definicao(definicao):
+    objeto = {
+        "nome": definicao.nome,
+        "descricao": definicao.descricao,
+        "tarefas": [
+            {
+                "id": tarefa.id,
+                "programa_openqasm": tarefa.programa_openqasm,
+                "shots": tarefa.shots,
+                "dependencias": list(tarefa.dependencias),
+            }
+            for tarefa in definicao.tarefas
+        ],
+    }
+    return json.dumps(objeto, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+
+
+def _definicao_de_json(dados):
+    objeto = json.loads(dados.decode("utf-8"))
+    if not isinstance(objeto, dict) or set(objeto) != {
+        "nome",
+        "descricao",
+        "tarefas",
+    }:
+        raise ValueError
+    tarefas_json = objeto["tarefas"]
+    if not isinstance(tarefas_json, list):
+        raise ValueError
+    tarefas = []
+    for tarefa in tarefas_json:
+        if not isinstance(tarefa, dict) or set(tarefa) != {
+            "id",
+            "programa_openqasm",
+            "shots",
+            "dependencias",
+        }:
+            raise ValueError
+        if not isinstance(tarefa["dependencias"], list):
+            raise ValueError
+        tarefas.append(
+            DefinicaoTarefa(
+                tarefa["id"],
+                tarefa["programa_openqasm"],
+                tarefa["shots"],
+                tarefa["dependencias"],
+            )
+        )
+    return DefinicaoWorkflow(objeto["nome"], tarefas, objeto["descricao"])
 
 
 def _dados_associados(
