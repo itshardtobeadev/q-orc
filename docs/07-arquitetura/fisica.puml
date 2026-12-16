@@ -1,5 +1,5 @@
 @startuml
-title Implantação local da Sprint 3
+title Implantação local da Sprint 4
 left to right direction
 
 actor "Pessoa" as Pessoa
@@ -11,8 +11,10 @@ node "Computador local" {
         component "CLI, fachada e controles" as App
         component "Sessões e armazenamento RAM" as Memoria
         component "Biblioteca SQLite e criptografia" as Persistencia
+        component "Renderizadores HTML e PDF\n(ReportLab no PDF)" as Relatorios
     }
     artifact "Arquivo JSON da definição" as JSON
+    artifact "Documento de estatísticas\nHTML ou PDF" as Documento
     database "Arquivo SQLite\ncontas, eventos, workflows,\nverificador da chave" as Banco
 }
 
@@ -23,4 +25,6 @@ App --> JSON : lê na criação e atualização
 App --> Memoria : sessões e modo RAM
 App --> Persistencia : modo --sqlite
 Persistencia --> Banco : leitura e escrita local
+App --> Relatorios : solicita os bytes
+App --> Documento : grava a exportação
 @enduml

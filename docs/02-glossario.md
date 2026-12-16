@@ -2,7 +2,7 @@
 
 | Termo | Definição |
 |---|---|
-| Administrador | Usuário com papel `ADMIN`, autorizado a cadastrar e listar contas. |
+| Administrador | Usuário com papel `ADMIN`, autorizado a cadastrar e listar contas e a gerar relatórios de acesso. |
 | Autenticação | Verificação da identidade declarada por uma conta, por meio das suas credenciais. |
 | Autorização | Verificação de que uma identidade autenticada tem permissão para executar uma operação. |
 | Backend | Implementação da interface que recebe tarefas de execução e fornece seu estado e resultado. |
@@ -19,6 +19,7 @@
 | Provedor | Serviço que oferece acesso a recursos de computação quântica. O fabricante é quem produz o hardware. |
 | QPU | Unidade de processamento quântico. |
 | Qubit | Unidade de informação quântica. Sua medição na base computacional produz um bit clássico. |
+| Relatório de acessos | Documento administrativo com o período em UTC e os totais de autenticações aceitas, rejeitadas e contas distintas autenticadas. |
 | Sessão | Estado mantido após autenticação que permite associar operações à conta enquanto o acesso estiver ativo. |
 | Shot | Uma execução de um circuito para obter uma amostra de medição. |
 | Simulador | Recurso de software que simula operações e medições quânticas em um computador clássico. |

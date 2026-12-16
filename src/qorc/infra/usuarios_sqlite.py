@@ -11,10 +11,14 @@ from qorc.business.model.erros import (
 )
 from qorc.business.model.evento_acesso import EventoAcesso
 from qorc.business.model.usuario import Papel, Usuario
+from qorc.business.repositorios import RepositorioEventosAcesso
+from qorc.infra.eventos_sqlite import ColecaoEventosSQLite
 
 
 class ColecaoUsuariosSQLite:
-    def __init__(self, caminho: Path):
+    def __init__(
+        self, caminho: Path, repositorio_eventos: RepositorioEventosAcesso | None = None
+    ):
         try:
             self._caminho = Path(caminho).absolute()
             conexao = sqlite3.connect(self._caminho)
@@ -36,6 +40,9 @@ class ColecaoUsuariosSQLite:
                         usuario_id TEXT REFERENCES usuarios(id)
                     )"""
                 )
+            if repositorio_eventos is None:
+                repositorio_eventos = ColecaoEventosSQLite(self._caminho)
+            self._repositorio_eventos = repositorio_eventos
         except (OSError, sqlite3.Error) as erro:
             raise FalhaArmazenamento("falha no armazenamento") from erro
 
@@ -107,26 +114,7 @@ class ColecaoUsuariosSQLite:
             raise FalhaArmazenamento("falha no armazenamento") from erro
 
     def registrar_evento(self, evento: EventoAcesso):
-        try:
-            conexao = self._conectar_existente()
-            with closing(conexao):
-                conexao.execute("PRAGMA foreign_keys = ON")
-                with conexao:
-                    cursor = conexao.execute(
-                        """INSERT INTO eventos_acesso
-                           (instante_utc, acao, sucesso, usuario_id)
-                           VALUES (?, ?, ?, ?)""",
-                        (
-                            evento.instante_utc.isoformat(),
-                            evento.acao.value,
-                            int(evento.sucesso),
-                            evento.usuario_id,
-                        ),
-                    )
-                    if cursor.rowcount != 1:
-                        raise FalhaArmazenamento("falha no armazenamento")
-        except (OSError, sqlite3.Error) as erro:
-            raise FalhaArmazenamento("falha no armazenamento") from erro
+        self._repositorio_eventos.registrar_evento(evento)
 
     def _conectar_existente(self):
         return sqlite3.connect(f"{self._caminho.as_uri()}?mode=rw", uri=True)

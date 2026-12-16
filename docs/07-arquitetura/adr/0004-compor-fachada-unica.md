@@ -4,6 +4,8 @@
 - **Data:** 2026-12-15
 - **Requisitos relacionados:** RF05, RF06, RF09, RF10, RF11, RF12, RF13, NF-MAN-01
 
+A Sprint 4 compõe a fachada com `compor_aplicacao` e inclui o controle de relatórios. [Projeto detalhado](../../08-projeto.md)
+
 ## Contexto
 
 A Sprint 3 reúne autenticação, operações de contas e operações de workflows. A interface precisa de um ponto de entrada comum. A mesma identificação de sessão deve ser usada pelos controles, com armazenamento escolhido na inicialização.

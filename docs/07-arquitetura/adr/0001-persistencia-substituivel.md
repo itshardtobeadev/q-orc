@@ -4,6 +4,8 @@
 - **Data:** 2026-12-14
 - **Requisitos relacionados:** RF01, RF04, NF-SEG-01, NF-MAN-01, NF-CON-01
 
+A Sprint 4 aplica a seleção inicial a uma família de repositórios. [ADR-0006](0006-usar-repositorios-e-fabricas.md)
+
 ## Contexto
 
 O cadastro precisa servir tanto a execuções descartáveis quanto a instalações que conservam contas entre processos. Os dois modos devem usar as mesmas regras de negócio e devolver os mesmos dados de listagem.

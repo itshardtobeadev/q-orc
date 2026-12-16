@@ -27,8 +27,11 @@ rectangle "q-orc" {
         usecase "UC09 Excluir workflow" as UC09
     }
 
+    package "Relatórios de acesso" {
+        usecase "UC10 Gerar relatório de\nestatísticas de acesso" as UC10
+    }
+
     package "Capacidades planejadas" #LightGray {
-        usecase "Emitir relatório de acessos" as Relatorio
         usecase "Desfazer a última atualização\ndo workflow" as Desfazer
         usecase "Gerenciar recursos de execução" as Recursos
         usecase "Consultar recursos de execução" as ConsultarRecursos
@@ -49,7 +52,7 @@ Pessoa --> UC07
 Pessoa --> UC08
 Pessoa --> UC09
 
-Administrador --> Relatorio
+Administrador --> UC10
 Administrador --> Recursos
 Pessoa --> ConsultarRecursos
 Pessoa --> Desfazer
