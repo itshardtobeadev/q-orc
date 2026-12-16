@@ -53,6 +53,14 @@ class ControleWorkflows:
             raise WorkflowInvalido("versão esperada deve ser inteira positiva")
         self._colecao.excluir(identidade.id, workflow_id, versao_esperada)
 
+    def desfazer_atualizacao_workflow(self, token, workflow_id, versao_esperada):
+        identidade = self._exigir_identidade(token)
+        if not self._id_valido(workflow_id):
+            raise WorkflowIndisponivel("workflow indisponível")
+        if type(versao_esperada) is not int or versao_esperada < 1:
+            raise WorkflowInvalido("versão esperada deve ser inteira positiva")
+        return self._colecao.desfazer(identidade.id, workflow_id, versao_esperada)
+
     @staticmethod
     def _id_valido(workflow_id):
         if not isinstance(workflow_id, str) or not workflow_id.strip():

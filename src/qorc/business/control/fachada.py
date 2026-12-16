@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from threading import Lock
 
 from qorc.business.control.autenticacao import ControleAutenticacao
+from qorc.business.control.comandos import ComandoAplicacao
 from qorc.business.control.relatorios import ControleRelatorios
 from qorc.business.control.usuarios import ControleUsuarios
 from qorc.business.control.workflows import ControleWorkflows
@@ -53,64 +54,80 @@ class FacadeSingletonController:
         if not self._ativa:
             raise RuntimeError("fachada fora da composição ativa")
 
-    def abrir_sessao(self, login, senha):
+    def _despachar(self, receptor, operacao, *argumentos):
         self._exigir_ativa()
-        return self._autenticacao.abrir_sessao(login, senha)
+        return ComandoAplicacao(getattr(receptor, operacao), argumentos).executar()
+
+    def abrir_sessao(self, login, senha):
+        return self._despachar(self._autenticacao, "abrir_sessao", login, senha)
 
     def encerrar_sessao(self, token):
-        self._exigir_ativa()
-        return self._autenticacao.encerrar_sessao(token)
+        return self._despachar(self._autenticacao, "encerrar_sessao", token)
 
     def exigir_identidade(self, token):
-        self._exigir_ativa()
-        return self._autenticacao.exigir_identidade(token)
+        return self._despachar(self._autenticacao, "exigir_identidade", token)
 
     def exigir_administrador(self, token):
-        self._exigir_ativa()
-        return self._autenticacao.exigir_administrador(token)
+        return self._despachar(self._autenticacao, "exigir_administrador", token)
 
     def inicializar_administrador(self, dados):
-        self._exigir_ativa()
-        return self._controle_usuarios.inicializar_administrador(dados)
+        return self._despachar(
+            self._controle_usuarios, "inicializar_administrador", dados
+        )
 
     def cadastrar(self, token, dados):
-        self._exigir_ativa()
-        return self._controle_usuarios.cadastrar(token, dados)
+        return self._despachar(self._controle_usuarios, "cadastrar", token, dados)
 
     def listar(self, token):
-        self._exigir_ativa()
-        return self._controle_usuarios.listar(token)
+        return self._despachar(self._controle_usuarios, "listar", token)
 
     def criar_workflow(self, token, definicao):
-        self._exigir_ativa()
-        return self._controle_workflows.criar_workflow(token, definicao)
+        return self._despachar(
+            self._controle_workflows, "criar_workflow", token, definicao
+        )
 
     def listar_workflows(self, token):
-        self._exigir_ativa()
-        return self._controle_workflows.listar_workflows(token)
+        return self._despachar(self._controle_workflows, "listar_workflows", token)
 
     def consultar_workflow(self, token, workflow_id):
-        self._exigir_ativa()
-        return self._controle_workflows.consultar_workflow(token, workflow_id)
+        return self._despachar(
+            self._controle_workflows, "consultar_workflow", token, workflow_id
+        )
 
     def atualizar_workflow(self, token, workflow_id, alteracao):
-        self._exigir_ativa()
-        return self._controle_workflows.atualizar_workflow(
-            token, workflow_id, alteracao
+        return self._despachar(
+            self._controle_workflows,
+            "atualizar_workflow",
+            token,
+            workflow_id,
+            alteracao,
+        )
+
+    def desfazer_atualizacao_workflow(self, token, workflow_id, versao_esperada):
+        return self._despachar(
+            self._controle_workflows,
+            "desfazer_atualizacao_workflow",
+            token,
+            workflow_id,
+            versao_esperada,
         )
 
     def excluir_workflow(self, token, workflow_id, versao_esperada):
-        self._exigir_ativa()
-        return self._controle_workflows.excluir_workflow(
-            token, workflow_id, versao_esperada
+        return self._despachar(
+            self._controle_workflows,
+            "excluir_workflow",
+            token,
+            workflow_id,
+            versao_esperada,
         )
 
     def contar_workflows(self, token):
-        self._exigir_ativa()
-        return self._controle_workflows.contar_workflows(token)
+        return self._despachar(self._controle_workflows, "contar_workflows", token)
 
     def gerar_relatorio(self, token, periodo, formato):
         self._exigir_ativa()
         if self._controle_relatorios is None:
             raise RuntimeError("relatórios não configurados")
-        return self._controle_relatorios.gerar_relatorio(token, periodo, formato)
+        return self._despachar(
+            self._controle_relatorios, "gerar_relatorio", token, periodo, formato
+        )

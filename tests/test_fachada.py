@@ -78,6 +78,10 @@ def deve_delegar_operacoes_sem_guardar_token(dependencias):
         )
         assert fachada.excluir_workflow("token", "wf", 2) == "excluir_workflow"
         assert fachada.contar_workflows("token") == "contar_workflows"
+        assert (
+            fachada.desfazer_atualizacao_workflow("token", "wf", 3)
+            == "desfazer_atualizacao_workflow"
+        )
 
     assert autenticacao.chamadas == chamadas_esperadas
     assert usuarios.chamadas == [
@@ -92,6 +96,7 @@ def deve_delegar_operacoes_sem_guardar_token(dependencias):
         ("atualizar_workflow", ("token", "wf", "alteracao")),
         ("excluir_workflow", ("token", "wf", 2)),
         ("contar_workflows", ("token",)),
+        ("desfazer_atualizacao_workflow", ("token", "wf", 3)),
     ]
     assert not hasattr(fachada, "token")
 
@@ -114,3 +119,23 @@ def deve_contar_workflows_com_controle_ram_real():
         criado = fachada.criar_workflow("token", definicao)
         assert fachada.contar_workflows("token") == 1
         assert fachada.consultar_workflow("token", criado.id) == criado
+
+
+def deve_manter_argumentos_sensiveis_fora_do_repr_do_comando():
+    from qorc.business.control.comandos import ComandoAplicacao
+
+    class Receptor:
+        def executar(self, *_args):
+            return "ok"
+
+    comando = ComandoAplicacao(Receptor().executar, ("token-secreto", "senha-secreta"))
+    assert comando.executar() == "ok"
+    assert "token-secreto" not in repr(comando)
+    assert "senha-secreta" not in repr(comando)
+
+
+def deve_recusar_relatorio_quando_composicao_antiga_nao_tem_receptor(dependencias):
+    autenticacao, usuarios, workflows = dependencias
+    with FacadeSingletonController.compor(autenticacao, usuarios, workflows) as fachada:
+        with pytest.raises(RuntimeError, match="relatórios não configurados"):
+            fachada.gerar_relatorio("token", None, "html")

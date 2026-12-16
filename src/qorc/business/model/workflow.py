@@ -17,6 +17,19 @@ class ConflitoVersaoWorkflow(ValueError):
     """A versão corrente diverge da esperada."""
 
 
+class SemMementoWorkflow(LookupError):
+    """Não há atualização anterior disponível para restaurar."""
+
+
+@dataclass(frozen=True, slots=True)
+class MementoWorkflow:
+    definicao: "DefinicaoWorkflow" = field(repr=False)
+
+    def __post_init__(self):
+        if not isinstance(self.definicao, DefinicaoWorkflow):
+            raise WorkflowInvalido("memento de workflow inválido")
+
+
 def _validar_unicode(texto):
     try:
         texto.encode("utf-8")
@@ -128,6 +141,19 @@ class Workflow:
                 raise WorkflowInvalido("identificador de workflow inválido")
         else:
             raise WorkflowInvalido("identificador de workflow inválido")
+
+    def criar_memento(self) -> MementoWorkflow:
+        return MementoWorkflow(self.definicao)
+
+    def restaurar(self, memento: MementoWorkflow) -> "Workflow":
+        if not isinstance(memento, MementoWorkflow):
+            raise WorkflowInvalido("memento de workflow inválido")
+        return Workflow(
+            self.proprietario_id,
+            memento.definicao,
+            id=self.id,
+            versao=self.versao + 1,
+        )
 
 
 @dataclass(frozen=True, slots=True)

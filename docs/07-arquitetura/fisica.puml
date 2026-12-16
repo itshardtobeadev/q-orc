@@ -1,5 +1,5 @@
 @startuml
-title Implantação local da Sprint 4
+title Implantação local da Sprint 5
 left to right direction
 
 actor "Pessoa" as Pessoa
@@ -15,7 +15,7 @@ node "Computador local" {
     }
     artifact "Arquivo JSON da definição" as JSON
     artifact "Documento de estatísticas\nHTML ou PDF" as Documento
-    database "Arquivo SQLite\ncontas, eventos, workflows,\nverificador da chave" as Banco
+    database "Arquivo SQLite\ncontas, eventos, workflows, mementos,\nverificador da chave" as Banco
 }
 
 Pessoa --> Terminal

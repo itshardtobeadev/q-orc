@@ -18,7 +18,7 @@ Em RAM, o repositório valida o estado e troca a definição e o memento protegi
 
 ### Compatibilidade
 
-Um banco legado conserva as revisões atuais e passa a oferecer o desfazer após a primeira atualização bem-sucedida na nova versão. O desenho preserva a chave de workflow da instalação e o envelope usado para as definições correntes. [Persistência](../../../docs/07-arquitetura/adr/0006-usar-repositorios-e-fabricas.md) · [Proteção das definições](../../../docs/07-arquitetura/adr/0005-proteger-definicoes-workflow.md)
+Um banco legado conserva as revisões atuais e passa a oferecer o desfazer após a primeira atualização bem-sucedida na nova versão. O desenho preserva a chave de workflow da instalação e o envelope usado para as definições correntes. [Persistência](../../../../docs/07-arquitetura/adr/0006-usar-repositorios-e-fabricas.md) · [Proteção das definições](../../../../docs/07-arquitetura/adr/0005-proteger-definicoes-workflow.md)
 
 ## Risks / Trade-offs
 

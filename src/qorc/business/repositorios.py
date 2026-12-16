@@ -27,6 +27,9 @@ class RepositorioWorkflows(Protocol):
     def excluir(
         self, proprietario_id: str, workflow_id: str, versao_esperada: int
     ) -> None: ...
+    def desfazer(
+        self, proprietario_id: str, workflow_id: str, versao_esperada: int
+    ) -> Workflow: ...
 
 
 class RepositorioEventosAcesso(Protocol):

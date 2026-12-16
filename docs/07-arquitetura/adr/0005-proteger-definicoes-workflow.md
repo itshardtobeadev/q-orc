@@ -4,6 +4,8 @@
 - **Data:** 2026-12-15
 - **Requisitos relacionados:** RF09, RF10, RF11, RF12, RF13, NF-SEG-02
 
+A Sprint 5 protege também a definição anterior usada para desfazer a última atualização. [ADR-0009](0009-proteger-memento-workflow.md)
+
 ## Contexto
 
 O arquivo SQLite contém dados das contas e definições que incluem programas OpenQASM. Uma cópia do banco deve proteger o conteúdo das definições e uma abertura com a chave errada precisa falhar sem gravar dados. O banco também precisa manter seu vínculo com a chave se todos os workflows forem excluídos.

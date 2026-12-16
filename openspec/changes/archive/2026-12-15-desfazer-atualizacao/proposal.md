@@ -20,7 +20,7 @@ Uma conta pode substituir toda a definição de um workflow. A última configura
 
 ## Impact
 
-A mudança afeta o controle e os repositórios de workflow, a fachada e a CLI. A opção em RAM e a opção SQLite seguem a mesma regra de restauração. O SQLite evolui o esquema mantendo a definição e a propriedade dos workflows existentes. [Cronograma da Sprint 5](../../../docs/00-entregas.md) · [Design](design.md)
+A mudança afeta o controle e os repositórios de workflow, a fachada e a CLI. A opção em RAM e a opção SQLite seguem a mesma regra de restauração. O SQLite evolui o esquema mantendo a definição e a propriedade dos workflows existentes. [Cronograma da Sprint 5](../../../../docs/00-entregas.md) · [Design](design.md)
 
 ## Fora do escopo
 

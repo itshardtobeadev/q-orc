@@ -12,6 +12,7 @@ from qorc.business.model.workflow import (
     ConflitoVersaoWorkflow,
     DefinicaoTarefa,
     DefinicaoWorkflow,
+    SemMementoWorkflow,
     Workflow,
     WorkflowIndisponivel,
 )
@@ -148,6 +149,68 @@ def deve_atualizar_definicao_incrementando_versao():
     assert atualizado.proprietario_id == workflow.proprietario_id
     assert atualizado.versao == 2
     assert atualizado.definicao.nome == "Bell 2"
+
+
+def deve_desfazer_uma_atualizacao_com_identidade_e_versao_novas():
+    _, controle, _, token = preparar_controles()
+    original = controle.criar_workflow(token, definicao("Original"))
+    atualizado = controle.atualizar_workflow(
+        token, original.id, AlteracaoWorkflow(1, definicao("Nova"))
+    )
+
+    restaurado = controle.desfazer_atualizacao_workflow(
+        token, original.id, atualizado.versao
+    )
+
+    assert restaurado.id == original.id
+    assert restaurado.proprietario_id == original.proprietario_id
+    assert restaurado.versao == 3
+    assert restaurado.definicao == original.definicao
+    with pytest.raises(SemMementoWorkflow):
+        controle.desfazer_atualizacao_workflow(token, original.id, restaurado.versao)
+
+
+def deve_recusar_desfazer_workflow_de_outro_titular():
+    _, controle, token_admin, token_ana = preparar_controles()
+    workflow = controle.criar_workflow(token_admin, definicao("Privado"))
+    atualizado = controle.atualizar_workflow(
+        token_admin, workflow.id, AlteracaoWorkflow(1, definicao("Nova"))
+    )
+    with pytest.raises(WorkflowIndisponivel):
+        controle.desfazer_atualizacao_workflow(
+            token_ana, workflow.id, atualizado.versao
+        )
+
+
+def deve_serializar_desfazeres_concorrentes_e_consumir_memento_uma_vez():
+    _, controle, _, token = preparar_controles()
+    workflow = controle.criar_workflow(token, definicao("Original"))
+    atualizado = controle.atualizar_workflow(
+        token, workflow.id, AlteracaoWorkflow(1, definicao("Nova"))
+    )
+
+    def desfazer():
+        try:
+            return controle.desfazer_atualizacao_workflow(
+                token, workflow.id, atualizado.versao
+            ).versao
+        except ConflitoVersaoWorkflow:
+            return "conflito"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        resultados = list(executor.map(lambda _: desfazer(), range(2)))
+    assert sorted(str(resultado) for resultado in resultados) == ["3", "conflito"]
+
+
+def deve_validar_id_e_versao_ao_desfazer():
+    _, controle, _, token = preparar_controles()
+    with pytest.raises(WorkflowIndisponivel):
+        controle.desfazer_atualizacao_workflow(token, [], 1)
+    workflow = controle.criar_workflow(token, definicao("Bell"))
+    with pytest.raises(ValueError, match="versão esperada"):
+        controle.desfazer_atualizacao_workflow(token, workflow.id, True)
+    with pytest.raises(WorkflowIndisponivel):
+        controle._colecao.desfazer("titular", [], 1)
 
 
 def deve_preservar_workflow_em_conflito_de_versao():
