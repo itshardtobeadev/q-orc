@@ -1,0 +1,18 @@
+@startuml
+title q-orc · C4 nível 1 · Contexto
+left to right direction
+skinparam shadowing false
+skinparam rectangle {
+    BorderColor #344054
+    BackgroundColor #DFE9F7
+}
+
+actor "Pessoa com conta\n[Pessoa]" as Titular
+actor "Administrador\n[Pessoa]" as Admin
+actor "Operador da instalação\n[Pessoa]" as Operador
+rectangle "q-orc\n[Sistema de software]\nGerencia contas e workflows quânticos,\nexecuta jobs locais e guarda resultados." as QORC
+
+Titular --> QORC : Entra, gerencia workflows próprios\ne submete, lista e consulta seus jobs
+Admin --> QORC : Administra contas e\nexporta relatórios de acesso
+Operador --> QORC : Inicializa a primeira conta\ne configura a instalação
+@enduml

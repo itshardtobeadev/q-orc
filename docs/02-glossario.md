@@ -5,17 +5,18 @@
 | Administrador | Usuário com papel `ADMIN`, autorizado a cadastrar e listar contas e a gerar relatórios de acesso. |
 | Autenticação | Verificação da identidade declarada por uma conta, por meio das suas credenciais. |
 | Autorização | Verificação de que uma identidade autenticada tem permissão para executar uma operação. |
-| Backend | Implementação da interface que recebe tarefas de execução e fornece seu estado e resultado. |
+| Backend | Implementação do contrato que verifica se uma tarefa é compatível, a submete e fornece um identificador de execução e um meio de coletar as contagens. |
 | Circuito quântico | Sequência de operações e medições aplicadas a qubits. |
 | Dispositivo | Recurso de execução acessível por um backend. Pode ser hardware ou simulador. |
-| Escalonador | Componente que decide a alocação e a ordem das tarefas conforme os requisitos e os recursos disponíveis. |
+| Estratégia de seleção | Política que escolhe um backend entre os que o motor considerou compatíveis com a tarefa. |
 | Evento de acesso | Registro do instante e do resultado de uma tentativa de autenticação, com o identificador da conta localizada. |
 | Hash de senha | Valor derivado da senha por um algoritmo de armazenamento de senhas. Permite verificar uma tentativa de autenticação. |
-| Job | Instância submetida de um workflow, com estado e resultados próprios. |
+| Job | Execução identificada de uma versão imutável de workflow, com titular, estado, resultados e eventual falha próprios. |
 | Login | Identificador único usado para entrar no sistema. As regras de formato estão no RF02. |
 | Memento de workflow | Estado imutável com a definição anterior à última atualização bem-sucedida. A restauração consome esse estado. |
 | OpenQASM | Linguagem para descrever programas quânticos. As tarefas do q-orc guardam o texto da definição no formato OpenQASM 3.0. |
-| Orquestrador | Componente que coordena o ciclo de vida dos jobs e das tarefas. |
+| Observador de execução | Função registrada na composição para receber notificações sobre o progresso de um job. |
+| Orquestrador | Componente que coordena o ciclo de vida dos jobs, respeita as dependências entre tarefas e persiste os resultados. |
 | Papel | Conjunto de permissões de uma conta. Os papéis iniciais são `ADMIN` e `USER`. |
 | Provedor | Serviço que oferece acesso a recursos de computação quântica. O fabricante é quem produz o hardware. |
 | QPU | Unidade de processamento quântico. |

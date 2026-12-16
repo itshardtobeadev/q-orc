@@ -4,7 +4,7 @@
 
 [Diagrama geral em PlantUML](casos-de-uso.puml)
 
-O operador da instalação pode inicializar o primeiro administrador com o armazenamento vazio. As operações protegidas exigem sessão. Administradores cadastram e listam contas e emitem relatórios de acesso. Administradores e usuários comuns gerenciam os próprios workflows.
+O operador da instalação pode inicializar o primeiro administrador com o armazenamento vazio. As operações protegidas exigem sessão. Administradores cadastram e listam contas e emitem relatórios de acesso. Administradores e usuários comuns gerenciam os próprios workflows e podem submetê-los como jobs, listar os próprios jobs e consultar seus estados e resultados.
 
 O diagrama marca as capacidades planejadas em um grupo próprio. A [visão do sistema](../01-visao.md) descreve o escopo dessas capacidades.
 
@@ -23,5 +23,8 @@ O diagrama marca as capacidades planejadas em um grupo próprio. A [visão do si
 | UC09 Excluir workflow | Pessoa com conta | RF12, NF-SEG-02 | — |
 | UC10 Gerar relatório de estatísticas de acesso | Administrador | [RF15](../../openspec/specs/relatorios-de-acesso/spec.md), RF08 | — |
 | UC11 Desfazer a última atualização de workflow | Pessoa com conta | [RF16](../../openspec/specs/workflows/spec.md#requirement-rf16--desfazer-a-última-atualização-de-workflow), NF-SEG-02 | — |
+| UC12 Submeter job | Pessoa com conta | [Visão da Sprint 6](../01-visao.md#23-visão-geral-do-sistema) | — |
+| UC13 Consultar estado e resultados do job | Pessoa com conta | [Visão da Sprint 6](../01-visao.md#23-visão-geral-do-sistema) | — |
+| UC14 Listar jobs | Pessoa com conta | [Visão da Sprint 6](../01-visao.md#23-visão-geral-do-sistema) | — |
 
 UC07 reúne a listagem, a consulta detalhada e a contagem no escopo da conta autenticada. Os [requisitos e cenários de aceitação](../../openspec/specs/) ficam no OpenSpec.

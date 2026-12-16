@@ -1,0 +1,15 @@
+@startuml
+title q-orc · C4 nível 2 · Contêineres
+left to right direction
+skinparam shadowing false
+skinparam rectangleBorderColor #344054
+skinparam databaseBorderColor #344054
+
+actor "Pessoa com conta\n[Pessoa]" as Pessoa
+rectangle "q-orc · sistema de software" {
+    rectangle "Aplicação local\n[Contêiner · processo Python]\nCLI, fachada, negócio, backends locais opcionais\ne armazenamento em RAM quando selecionado" as App #DFE9F7
+    database "Armazenamento persistente opcional\n[Contêiner de dados · arquivo SQLite]\nContas, eventos, workflows, mementos e jobs" as Banco #DFE9F7
+}
+Pessoa --> App : Interage pelo terminal
+App --> Banco : Lê e grava localmente\nquando iniciado com --sqlite
+@enduml

@@ -18,11 +18,16 @@ Os wireframes mostram interações no mesmo terminal do comando `q-orc`. Cada op
 11. Contar workflows
 12. Gerar relatório de acessos
 13. Desfazer atualização de workflow
+14. Submeter job
+15. Consultar job
+16. Listar jobs
 0. Sair
 Opção:
 ```
 
 O cadastro, a listagem de contas e a geração de relatórios exigem uma sessão administrativa. As opções de workflow exigem sessão e operam sobre a própria conta. A exclusão e o desfazer pedem o identificador seguido da versão esperada. A opção 12 pede a data inicial e a data final exclusiva em `AAAA-MM-DD` (UTC), o formato `html` ou `pdf` e um caminho novo para o arquivo. [UC10 e UC11](../04-casos-de-uso/README.md#índice-e-rastreabilidade)
+
+As opções 14 a 16 exigem sessão e operam no escopo da própria conta. A opção 14 pede o ID do workflow, a opção 15 pede o ID do job e a opção 16 lista os jobs. Use `q-orc --simuladores` para habilitar Aer e Braket. [UC12 a UC14](../04-casos-de-uso/README.md#índice-e-rastreabilidade) · [Executar workflows](../../README.md#executar-workflows)
 
 ## TL01 — Entrar
 
@@ -58,7 +63,7 @@ O arquivo `bell.json` deste exemplo define uma tarefa com 128 shots.
   "tarefas": [
     {
       "id": "bell",
-      "programa_openqasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc = measure q;",
+      "programa_openqasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc[0] = measure q[0];\nc[1] = measure q[1];",
       "shots": 128,
       "dependencias": []
     }
