@@ -90,7 +90,7 @@ A CLI usa o primeiro backend compatível na ordem Aer, Braket. Se nenhum backend
 Para executar as verificações de Python:
 
 ```sh
-python -m pip install '.[dev]'
+python -m pip install '.[dev,simuladores]'
 python -m pytest
 python -m ruff check .
 python -m ruff format --check .

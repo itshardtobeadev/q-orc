@@ -4,7 +4,7 @@ Instale o q-orc com Python 3.12 ou posterior. O comando `q-orc` abre o menu loca
 
 ## Compor a aplicação
 
-`compor_aplicacao(fabrica, geradores, diagnostico=...)`, do módulo `qorc.aplicacao`, recebe uma fábrica e um dicionário que associa nomes de formatos a instâncias de geradores. A fábrica cria o conjunto de repositórios de usuários, eventos e workflows. Use `FabricaRepositoriosRAM()` para dados descartáveis ou `FabricaRepositoriosSQLite(caminho, chave)` com o arquivo da instalação. Forneça a chave de workflows a partir da configuração do aplicativo. [Persistência e chave](../README.md#workflows)
+`compor_aplicacao(fabrica, geradores, diagnostico=...)`, do módulo `qorc.aplicacao`, recebe uma fábrica e um dicionário que associa nomes de formatos a instâncias de geradores. A fábrica cria o conjunto de repositórios de usuários, eventos, workflows e jobs. Use `FabricaRepositoriosRAM()` para dados descartáveis ou `FabricaRepositoriosSQLite(caminho, chave)` com o arquivo da instalação. Forneça a chave de workflows a partir da configuração do aplicativo. [Persistência e chave](../README.md#workflows)
 
 Use `with` para delimitar a composição da fachada. Dentro do bloco, `fachada.abrir_sessao(login, senha)` devolve o token que as operações protegidas recebem. `fachada.gerar_relatorio(token, periodo, formato)` devolve o documento em `bytes`, que o aplicativo pode gravar ou enviar ao destino apropriado. A CLI registra `RelatorioHTML()` como `html` e `RelatorioPDF()` como `pdf`. Ambos estão em `qorc.infra.formatos_relatorio`. [Arquitetura lógica](07-arquitetura/README.md#92-arquitetura-lógica)
 
@@ -180,7 +180,7 @@ Com ambos os backends, o programa imprime `{'01': 16}` e `job_concluido CONCLUID
 
 ### Subconjunto OpenQASM dos simuladores
 
-Use um programa OpenQASM 3.0 com um único registro `qubit[n]` e um único registro `bit[n]` de mesmo tamanho, com 1 a 16 qubits e até 100.000 shots por tarefa. O include `stdgates.inc` é opcional. As portas aceitas são `x`, `h` e `cx`, com índices inteiros explícitos. Termine o programa medindo o registro inteiro com `c = measure q;` ou medindo cada qubit e cada bit clássico uma vez com atribuições individuais na forma `c[i] = measure q[j];`. A ordem da bitstring normalizada vai de `c[n-1]` a `c[0]`, seguindo o destino clássico de cada medição.
+Use um programa OpenQASM 3.0 com um único registro `qubit[n]` e um único registro `bit[n]` de mesmo tamanho e com nomes distintos, com 1 a 16 qubits e até 100.000 shots por tarefa. O include `stdgates.inc` é opcional. As portas aceitas são `x`, `h` e `cx`, com índices inteiros explícitos e sem duração anotada. Termine o programa medindo o registro inteiro com `c = measure q;` ou medindo cada qubit e cada bit clássico uma vez com atribuições individuais na forma `c[i] = measure q[j];`. A ordem da bitstring normalizada vai de `c[n-1]` a `c[0]`, seguindo o destino clássico de cada medição.
 
 As dependências definem precedência. Cada tarefa usa seu próprio programa e shots. O motor coleta e grava as contagens de uma tarefa antes de avançar. Consulte o job para obter o progresso gravado e o estado terminal. `job.estados_tarefas` associa cada ID ao estado da tarefa.
 
@@ -191,6 +191,8 @@ As dependências definem precedência. Cada tarefa usa seu próprio programa e s
 | Backend | Implemente `BackendExecucao` com `nome`, `compativel(tarefa)` e `submeter(tarefa)`. A submissão devolve `SubmissaoTarefa(id_externo, coletar)`. A função `coletar` recupera os pares de bitstring e quantidade, em `tuple[tuple[str, int], ...]`, e o motor a chama via `aguardar_resultado()`. Registre a instância em `ConfiguracaoExecucao.backends`. |
 | Strategy | Implemente `escolher(tarefa, backends)` e devolva um backend recebido ou `None` se não houver escolha. O motor passa apenas candidatos compatíveis e valida a escolha. A estratégia padrão `PrimeiroCompativel` usa a ordem de registro. `PreferirBackend(nome)` escolhe o nome quando disponível entre os candidatos e recorre à estratégia padrão. |
 | Observer | Registre funções compatíveis com `ObservadorExecucao` em `ConfiguracaoExecucao.observadores`. Cada evento é um dicionário com `tipo`, `job_id` e `estado` e pode trazer identificadores de tarefa, backend ou execução. Use o observador para registrar progresso ou atualizar métricas. As contagens e os programas ficam no job, e exceções comuns de observadores são isoladas pelo controle. |
+
+Os observadores são chamados durante a submissão. Para iniciar outro job a partir de um evento, registre a intenção no observador e faça a nova submissão depois que a atual retornar.
 
 Os adapters locais expõem `capacidades.max_qubits`, `capacidades.max_shots` e `capacidades.portas`. A consulta permite verificar os limites da integração antes de enviar um programa. O motor ainda chama `compativel(tarefa)` para validar cada programa submetido.
 

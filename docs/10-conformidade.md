@@ -35,7 +35,7 @@ A tabela cruza o cronograma da disciplina com o código, a documentação e a ve
 | 6 | Dois simuladores e demonstração local | [Adapters](../src/qorc/infra/simuladores.py) e [guia Python](09-guia-python.md) | Aer e Braket executam circuitos determinísticos e Bell, com resultados normalizados. |
 | 6 | Identificação dos 11 padrões no C4 | [Arquitetura](07-arquitetura/) e [tabela de padrões](08-projeto.md#3-padrões-de-projeto) | Fontes PlantUML, cores, participantes e finalidade conferidos. |
 | 6 | Especificações e changes arquivadas | [OpenSpec](../openspec/) | `openspec validate --all` e lista de changes ativas vazia. |
-| 6 | Instalação, verificação e release | [Instalação](../README.md) | Candidato local. A promoção e a tag de `v1.0.0` aguardam autorização de publicação. |
+| 6 | Instalação, verificação e release | [Instalação](../README.md) e [v1.0.0](https://github.com/itshardtobeadev/q-orc/releases/tag/v1.0.0) | A release registra o commit publicado. Os PRs e as verificações da integração ficam na issue de acompanhamento. |
 
 ## Reproduzir as verificações
 
@@ -52,4 +52,4 @@ openspec list
 
 O [guia Python](09-guia-python.md) usa o pacote instalado para gerar um relatório adicional, restaurar um workflow e executar o mesmo circuito por Aer e Braket. Use os diagramas em PlantUML para conferir as classes e os contêineres do protótipo.
 
-Na conferência local do candidato `1.0.0`, passaram 444 testes, com cobertura de todas as linhas executáveis e todos os ramos medidos. O OpenSpec validou sete especificações, e os oito diagramas PlantUML foram renderizados. A instalação em ambiente limpo exercitou os dois simuladores, a recuperação de um job interrompido e a reabertura de bancos das versões anteriores.
+Na conferência local do candidato `1.0.0`, passaram 463 testes, com cobertura de todas as linhas executáveis e todos os ramos medidos. O OpenSpec validou sete especificações, e os oito diagramas PlantUML foram renderizados. A instalação em ambiente limpo exercitou os dois simuladores, a recuperação de um job interrompido e a reabertura de bancos das versões anteriores.
