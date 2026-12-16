@@ -1,24 +1,43 @@
 @startuml
-title Arquitetura lógica da Sprint 3
+title Arquitetura lógica da Sprint 4
 skinparam componentStyle rectangle
 
 actor "Pessoa no terminal" as Pessoa
 
 rectangle "q-orc · aplicação local" {
-    component "CLI e composição\nqorc.ui" as CLI
-    component "FacadeSingletonController" as Fachada
-    component "Controles de autenticação,\nusuários e workflows" as Controles
-    component "Modelo e validação\nqorc.business.model" as Modelo
-    component "Coleções RAM ou SQLite\nqorc.infra" as Colecoes
-    component "CodificadorWorkflow\nAES-256-GCM" as Cifra
+    component "CLI\nqorc.ui" as CLI
+    component "Composição\nqorc.aplicacao" as Composicao
+
+    package business {
+        component "FacadeSingletonController" as Fachada
+        component "Controles de autenticação,\nusuários, workflows e relatórios" as Controles
+        component "Modelo e validação" as Modelo
+        component "Contratos de fábrica\ne repositórios" as Repositorios
+        component "Template Method\nGeradorRelatorioAcessos" as Gerador
+        component "Porta de diagnóstico" as Diagnostico
+    }
+
+    package infra {
+        component "Fábricas e coleções\nRAM e SQLite" as Colecoes
+        component "CodificadorWorkflow\nAES-256-GCM" as Cifra
+        component "Renderizadores\nHTML e PDF" as Formatos
+        component "AdapterLogging" as Adapter
+    }
 }
 
 Pessoa --> CLI : interage
+CLI --> Composicao : informa a configuração
 CLI --> Fachada : chama operações
-CLI ..> Colecoes : configura o armazenamento
+Composicao ..> Fachada : compõe
+Composicao ..> Repositorios : cria a família
+Composicao ..> Controles : injeta dependências
 Fachada --> Controles : delega
 Controles --> Modelo : aplica regras
-Controles --> Colecoes : usa operações injetadas
-Colecoes ..> Modelo : armazena e recupera
+Controles --> Repositorios : usa operações
+Controles --> Gerador : solicita documento
+Controles --> Diagnostico : informa conclusão
+Colecoes ..> Repositorios : implementa
 Colecoes --> Cifra : no modo SQLite
+Formatos ..> Gerador : implementa renderizar
+Adapter ..> Diagnostico : implementa
 @enduml

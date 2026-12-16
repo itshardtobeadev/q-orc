@@ -8,9 +8,23 @@ package ui {
     }
 }
 
+package aplicacao {
+    class "qorc.aplicacao" as Aplicacao <<module>> {
+        +compor_aplicacao(fabrica, geradores, diagnostico)
+    }
+}
+
 package business {
+    class ControlesAplicacao <<imutável>> {
+        +autenticacao: ControleAutenticacao
+        +usuarios: ControleUsuarios
+        +workflows: ControleWorkflows
+        +relatorios: ControleRelatorios
+    }
+
     class FacadeSingletonController {
         {static} +compor(autenticacao, controle_usuarios, controle_workflows)
+        {static} +compor_controles(controles: ControlesAplicacao)
         +abrir_sessao(login, senha)
         +encerrar_sessao(token)
         +exigir_identidade(token)
@@ -24,6 +38,7 @@ package business {
         +atualizar_workflow(token, workflow_id, alteracao)
         +excluir_workflow(token, workflow_id, versao_esperada)
         +contar_workflows(token): int
+        +gerar_relatorio(token, periodo, formato): bytes
     }
 
     class ControleUsuarios {
@@ -47,6 +62,55 @@ package business {
         +atualizar_workflow(token, workflow_id, alteracao): Workflow
         +excluir_workflow(token, workflow_id, versao_esperada)
         +contar_workflows(token): int
+    }
+
+    class ControleRelatorios {
+        +gerar_relatorio(token, periodo, formato): bytes
+    }
+
+    class ConfiguracaoRelatorios <<imutável>> {
+        +geradores
+        +diagnostico
+    }
+
+    abstract class GeradorRelatorioAcessos {
+        +gerar(periodo, eventos): bytes
+        {abstract} +renderizar(resumo): bytes
+    }
+
+    interface DiagnosticoRelatorios {
+        +relatorio_gerado()
+    }
+
+    interface FabricaRepositorios {
+        +criar(): Repositorios
+    }
+
+    class Repositorios <<imutável>> {
+        +usuarios: RepositorioUsuarios
+        +workflows: RepositorioWorkflows
+        +eventos: RepositorioEventosAcesso
+    }
+
+    interface RepositorioUsuarios {
+        +adicionar(usuario)
+        +obter_todos()
+        +buscar_por_login(login)
+        +inicializar_administrador(usuario)
+    }
+
+    interface RepositorioWorkflows {
+        +adicionar(workflow)
+        +buscar(proprietario_id, workflow_id)
+        +listar(proprietario_id)
+        +contar(proprietario_id)
+        +atualizar(proprietario_id, workflow_id, alteracao)
+        +excluir(proprietario_id, workflow_id, versao_esperada)
+    }
+
+    interface RepositorioEventosAcesso {
+        +registrar_evento(evento)
+        +listar_no_periodo(inicio_utc, fim_utc)
     }
 
     class Workflow {
@@ -111,6 +175,20 @@ package business {
         +usuario_id
     }
 
+    class PeriodoAcessos <<imutável>> {
+        +inicio
+        +fim
+        +inicio_utc
+        +fim_utc
+    }
+
+    class ResumoAcessos <<imutável>> {
+        +periodo
+        +aceitas
+        +rejeitadas
+        +usuarios_distintos
+    }
+
     enum AcaoAcesso {
         AUTENTICACAO
     }
@@ -131,15 +209,23 @@ package business {
     class WorkflowInvalido <<exception>>
     class WorkflowIndisponivel <<exception>>
     class ConflitoVersaoWorkflow <<exception>>
+    class FormatoRelatorioInvalido <<exception>>
 }
 
 package infra {
+    class FabricaRepositoriosRAM {
+        +criar(): Repositorios
+    }
+
+    class FabricaRepositoriosSQLite {
+        +criar(): Repositorios
+    }
+
     class ColecaoUsuariosRAM {
         +adicionar(usuario)
         +obter_todos()
         +buscar_por_login(login)
         +inicializar_administrador(usuario)
-        +registrar_evento(evento)
     }
 
     class ColecaoUsuariosSQLite {
@@ -147,7 +233,16 @@ package infra {
         +obter_todos()
         +buscar_por_login(login)
         +inicializar_administrador(usuario)
+    }
+
+    class ColecaoEventosRAM {
         +registrar_evento(evento)
+        +listar_no_periodo(inicio_utc, fim_utc)
+    }
+
+    class ColecaoEventosSQLite {
+        +registrar_evento(evento)
+        +listar_no_periodo(inicio_utc, fim_utc)
     }
 
     class ColecaoWorkflowsRAM {
@@ -175,16 +270,36 @@ package infra {
         +criar_verificador()
         +verificar_chave(verificador)
     }
+
+    class RelatorioHTML {
+        +renderizar(resumo): bytes
+    }
+
+    class RelatorioPDF {
+        +renderizar(resumo): bytes
+    }
+
+    class AdapterLogging {
+        +relatorio_gerado()
+    }
 }
 
-CLI ..> FacadeSingletonController : compõe e chama
-CLI ..> ColecaoUsuariosRAM : seleciona
-CLI ..> ColecaoUsuariosSQLite : seleciona
-CLI ..> ColecaoWorkflowsRAM : seleciona
-CLI ..> ColecaoWorkflowsSQLite : seleciona
+class "logging.Logger" as Logger <<biblioteca>>
+
+CLI ..> Aplicacao : configura
+CLI ..> FacadeSingletonController : chama
+CLI ..> FabricaRepositoriosRAM : seleciona
+CLI ..> FabricaRepositoriosSQLite : seleciona
+CLI ..> RelatorioHTML : registra
+CLI ..> RelatorioPDF : registra
+CLI ..> AdapterLogging : injeta
+Aplicacao ..> FabricaRepositorios : usa
+Aplicacao ..> FacadeSingletonController : compõe
 FacadeSingletonController --> ControleUsuarios : delega
 FacadeSingletonController --> ControleAutenticacao : delega
 FacadeSingletonController --> ControleWorkflows : delega
+FacadeSingletonController --> ControleRelatorios : delega
+ControleUsuarios --> RepositorioUsuarios
 ControleUsuarios ..> Usuario
 ControleUsuarios ..> DadosCadastro
 ControleUsuarios ..> ControleAutenticacao : consulta permissão
@@ -198,10 +313,22 @@ ControleAutenticacao ..> CredenciaisInvalidas
 ControleAutenticacao ..> SessaoNecessaria
 ControleAutenticacao ..> PermissaoNegada
 ControleAutenticacao ..> FalhaArmazenamento
+ControleAutenticacao ..> RepositorioUsuarios : busca login
+ControleAutenticacao ..> RepositorioEventosAcesso : registra tentativa
 ControleWorkflows ..> ControleAutenticacao : exige identidade
+ControleWorkflows --> RepositorioWorkflows
 ControleWorkflows ..> Workflow
 ControleWorkflows ..> ResumoWorkflow
 ControleWorkflows ..> AlteracaoWorkflow
+ControleRelatorios ..> ControleAutenticacao : exige administrador
+ControleRelatorios --> RepositorioEventosAcesso
+ControleRelatorios --> ConfiguracaoRelatorios
+ControleRelatorios ..> FormatoRelatorioInvalido
+ConfiguracaoRelatorios --> GeradorRelatorioAcessos : por formato
+ConfiguracaoRelatorios --> DiagnosticoRelatorios
+GeradorRelatorioAcessos ..> EventoAcesso : agrega
+GeradorRelatorioAcessos ..> ResumoAcessos : cria
+ResumoAcessos --> PeriodoAcessos
 Workflow --> Usuario : proprietário por ID
 Workflow *-- "1" DefinicaoWorkflow
 DefinicaoWorkflow *-- "1..*" DefinicaoTarefa
@@ -212,16 +339,40 @@ Usuario --> Papel
 ResumoUsuario --> Papel
 IdentidadeAutenticada --> Papel
 EventoAcesso --> AcaoAcesso
+EventoAcesso --> "0..1" Usuario : identifica por ID
 DadosCadastro --> Papel
+FabricaRepositorios ..> Repositorios : cria
+Repositorios --> RepositorioUsuarios
+Repositorios --> RepositorioWorkflows
+Repositorios --> RepositorioEventosAcesso
+FabricaRepositoriosRAM ..|> FabricaRepositorios
+FabricaRepositoriosSQLite ..|> FabricaRepositorios
+FabricaRepositoriosRAM ..> ColecaoUsuariosRAM : cria
+FabricaRepositoriosRAM ..> ColecaoWorkflowsRAM : cria
+FabricaRepositoriosRAM ..> ColecaoEventosRAM : cria
+FabricaRepositoriosSQLite ..> ColecaoUsuariosSQLite : cria
+FabricaRepositoriosSQLite ..> ColecaoWorkflowsSQLite : cria
+FabricaRepositoriosSQLite ..> ColecaoEventosSQLite : cria
+ColecaoUsuariosRAM ..|> RepositorioUsuarios
+ColecaoUsuariosSQLite ..|> RepositorioUsuarios
+ColecaoEventosRAM ..|> RepositorioEventosAcesso
+ColecaoEventosSQLite ..|> RepositorioEventosAcesso
+ColecaoWorkflowsRAM ..|> RepositorioWorkflows
+ColecaoWorkflowsSQLite ..|> RepositorioWorkflows
+RelatorioHTML --|> GeradorRelatorioAcessos
+RelatorioPDF --|> GeradorRelatorioAcessos
+AdapterLogging ..|> DiagnosticoRelatorios
+AdapterLogging --> Logger : chama info
 ColecaoUsuariosRAM ..> Usuario
-ColecaoUsuariosRAM ..> EventoAcesso
 ColecaoUsuariosRAM ..> LoginDuplicado
 ColecaoUsuariosRAM ..> InicializacaoRecusada
 ColecaoUsuariosSQLite ..> Usuario
-ColecaoUsuariosSQLite ..> EventoAcesso
 ColecaoUsuariosSQLite ..> LoginDuplicado
 ColecaoUsuariosSQLite ..> FalhaArmazenamento
 ColecaoUsuariosSQLite ..> InicializacaoRecusada
+ColecaoEventosRAM ..> EventoAcesso
+ColecaoEventosSQLite ..> EventoAcesso
+ColecaoEventosSQLite ..> FalhaArmazenamento
 ColecaoWorkflowsRAM ..> Workflow
 ColecaoWorkflowsRAM ..> WorkflowIndisponivel
 ColecaoWorkflowsRAM ..> ConflitoVersaoWorkflow
