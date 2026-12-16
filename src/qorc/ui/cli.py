@@ -26,6 +26,7 @@ from qorc.business.model.workflow import (
     ConflitoVersaoWorkflow,
     DefinicaoTarefa,
     DefinicaoWorkflow,
+    SemMementoWorkflow,
     WorkflowIndisponivel,
     WorkflowInvalido,
 )
@@ -86,7 +87,8 @@ def _executar_menu(fachada):
                 "5. Encerrar sessão\n6. Criar workflow\n"
                 "7. Listar workflows\n8. Consultar workflow\n"
                 "9. Atualizar workflow\n10. Excluir workflow\n"
-                "11. Contar workflows\n12. Gerar relatório de acessos\n0. Sair"
+                "11. Contar workflows\n12. Gerar relatório de acessos\n"
+                "13. Desfazer atualização de workflow\n0. Sair"
             )
             opcao = input("Opção: ").strip()
             try:
@@ -111,7 +113,7 @@ def _executar_menu(fachada):
                         fachada.encerrar_sessao(token)
                         token = None
                         print("Sessão encerrada.")
-                elif opcao in {"6", "7", "8", "9", "10", "11"}:
+                elif opcao in {"6", "7", "8", "9", "10", "11", "13"}:
                     _operar_workflow(fachada, token, opcao)
                 elif opcao == "12":
                     _gerar_relatorio(fachada, token)
@@ -342,9 +344,16 @@ def _operar_workflow(fachada, token, opcao):
             versao = _ler_versao()
             fachada.excluir_workflow(token, workflow_id, versao)
             print("Workflow excluído.")
+        elif opcao == "13":
+            workflow_id = input("ID do workflow: ")
+            versao = _ler_versao()
+            workflow = fachada.desfazer_atualizacao_workflow(token, workflow_id, versao)
+            print(f"Workflow restaurado: versão {workflow.versao}.")
         else:
             quantidade = fachada.contar_workflows(token)
             print(f"Workflows: {quantidade}")
+    except SemMementoWorkflow:
+        print("Não há definição anterior para este workflow.")
     except (ValueError, TypeError, WorkflowIndisponivel) as erro:
         if isinstance(erro, ConflitoVersaoWorkflow):
             print("Conflito de versão; workflow não foi alterado.")

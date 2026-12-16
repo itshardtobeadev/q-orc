@@ -574,3 +574,91 @@ def deve_recusar_formato_desconhecido(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
     cli._gerar_relatorio(Fachada(), "token")
     assert "Relatório não gerado" in capsys.readouterr().out
+
+
+def deve_desfazer_atualizacao_pela_cli_com_controle_real(monkeypatch, capsys, tmp_path):
+    import json
+
+    workflow_id = "00000000-0000-0000-0000-000000000001"
+    monkeypatch.setattr(modelo_workflow, "uuid4", lambda: UUID(workflow_id))
+
+    inicial = tmp_path / "inicial.json"
+    alterada = tmp_path / "alterada.json"
+    inicial.write_text(
+        json.dumps(
+            {
+                "nome": "original",
+                "tarefas": [
+                    {"id": "t", "programa_openqasm": "OPENQASM 3;", "shots": 1}
+                ],
+            }
+        )
+    )
+    alterada.write_text(
+        json.dumps(
+            {
+                "nome": "modificado",
+                "tarefas": [
+                    {"id": "t", "programa_openqasm": "OPENQASM 3;", "shots": 2}
+                ],
+            }
+        )
+    )
+    respostas = iter(
+        [
+            "1",
+            "ana",
+            "2",
+            "ana",
+            "6",
+            str(inicial),
+            "9",
+            workflow_id,
+            "1",
+            str(alterada),
+            "13",
+            workflow_id,
+            "2",
+            "8",
+            workflow_id,
+            "0",
+        ]
+    )
+    senhas = iter(["SenhaSegura1!", "SenhaSegura1!"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    monkeypatch.setattr(cli, "getpass", lambda _prompt="": next(senhas))
+    cli.main([])
+    saida = capsys.readouterr().out
+    assert "Workflow restaurado: versão 3." in saida
+    assert '"nome": "original"' in saida
+
+
+def deve_tratar_workflow_sem_memento_e_sessao_ausente(monkeypatch, capsys):
+    from qorc.business.model.erros import SessaoNecessaria
+    from qorc.business.model.workflow import SemMementoWorkflow
+
+    class Fachada:
+        def exigir_identidade(self, _token):
+            self.chamou = True
+
+        def desfazer_atualizacao_workflow(self, *_args):
+            raise SemMementoWorkflow("sem definição anterior")
+
+    fachada = Fachada()
+    respostas = iter(["id", "1"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(respostas))
+    cli._operar_workflow(fachada, "token", "13")
+    assert "Não há definição anterior" in capsys.readouterr().out
+
+    class SemSessao:
+        def exigir_identidade(self, _token):
+            raise SessaoNecessaria()
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda _prompt="": (_ for _ in ()).throw(AssertionError("sem prompts")),
+    )
+    try:
+        cli._operar_workflow(SemSessao(), None, "13")
+    except SessaoNecessaria:
+        pass
