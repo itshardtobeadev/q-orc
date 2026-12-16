@@ -118,3 +118,80 @@ if __name__ == "__main__":
 ```
 
 O programa imprime `Versão 3, 128 shots`. Uma nova atualização bem-sucedida disponibiliza outro desfazer. Em SQLite, a definição anterior persiste com a mesma chave da instalação. [Proteção e persistência do memento](07-arquitetura/adr/0009-proteger-memento-workflow.md)
+
+## Executar um workflow com Aer e Braket
+
+Instale o extra com `python -m pip install '.[simuladores]'`. A função `compor_orquestracao(fabrica, execucao, relatorios)`, de `qorc.aplicacao`, expõe as mesmas operações de sessão, contas, workflows e relatórios e recebe as extensões de execução em `ConfiguracaoExecucao`. A fábrica define onde os jobs serão guardados. Use `FabricaRepositoriosRAM()` para uma demonstração descartável. Use `FabricaRepositoriosSQLite(caminho, chave)` para consultar os jobs após reabrir o arquivo e autenticar a conta titular.
+
+Salve o programa abaixo como `exemplo_job.py` e execute `python exemplo_job.py`. Cada composição registra os dois simuladores. A política prefere um deles e o observador recebe os eventos do job pela mesma fachada usada no terminal.
+
+```python
+from secrets import token_urlsafe
+
+from qorc.aplicacao import compor_orquestracao
+from qorc.business.control.execucao import ConfiguracaoExecucao, PreferirBackend
+from qorc.business.control.relatorios import ConfiguracaoRelatorios
+from qorc.business.model.usuario import DadosCadastro
+from qorc.business.model.workflow import DefinicaoTarefa, DefinicaoWorkflow
+from qorc.infra.fabrica_repositorios import FabricaRepositoriosRAM
+from qorc.infra.simuladores import BackendAer, BackendBraket
+
+PROGRAMA = """
+OPENQASM 3.0;
+include "stdgates.inc";
+qubit[2] q;
+bit[2] c;
+x q[0];
+c[0] = measure q[0];
+c[1] = measure q[1];
+"""
+
+
+def executar(preferencia):
+    eventos = []
+    execucao = ConfiguracaoExecucao(
+        backends=(BackendAer(), BackendBraket()),
+        estrategia=PreferirBackend(preferencia),
+        observadores=(eventos.append,),
+    )
+    tarefa = DefinicaoTarefa(id="medir", programa_openqasm=PROGRAMA, shots=16)
+    definicao = DefinicaoWorkflow(nome="Medição determinística", tarefas=(tarefa,))
+    senha = token_urlsafe(16) + "Aa1!"
+
+    with compor_orquestracao(
+        FabricaRepositoriosRAM(), execucao, ConfiguracaoRelatorios({})
+    ) as fachada:
+        fachada.inicializar_administrador(DadosCadastro(login="admin", senha=senha))
+        token = fachada.abrir_sessao("admin", senha)
+        workflow = fachada.criar_workflow(token, definicao)
+        submetido = fachada.submeter_job(token, workflow.id)
+        job = fachada.consultar_job(token, submetido.id)
+        for resultado in job.resultados:
+            print(resultado.backend, dict(resultado.contagens))
+        print(eventos[-1]["tipo"], job.estado.nome)
+
+
+if __name__ == "__main__":
+    for preferencia in ("aer", "braket"):
+        executar(preferencia)
+```
+
+Com ambos os backends, o programa imprime `{'01': 16}` e `job_concluido CONCLUIDO`. A string de contagem apresenta `c[1]` à esquerda de `c[0]`, por isso a porta `x` em `q[0]` produz `01`. Cada `ResultadoTarefa` inclui a tarefa, o backend, o ID externo da execução, os shots e as contagens. Use `fachada.listar_jobs(token)` para recuperar os jobs da conta.
+
+### Subconjunto OpenQASM dos simuladores
+
+Use um programa OpenQASM 3.0 com um único registro `qubit[n]` e um único registro `bit[n]` de mesmo tamanho, com 1 a 16 qubits e até 100.000 shots por tarefa. O include `stdgates.inc` é opcional. As portas aceitas são `x`, `h` e `cx`, com índices inteiros explícitos. Termine o programa medindo o registro inteiro com `c = measure q;` ou medindo cada qubit e cada bit clássico uma vez com atribuições individuais na forma `c[i] = measure q[j];`. A ordem da bitstring normalizada vai de `c[n-1]` a `c[0]`, seguindo o destino clássico de cada medição.
+
+As dependências definem precedência. Cada tarefa usa seu próprio programa e shots. O motor coleta e grava as contagens de uma tarefa antes de avançar. Consulte o job para obter o progresso gravado e o estado terminal. `job.estados_tarefas` associa cada ID ao estado da tarefa.
+
+### Pontos de extensão da execução
+
+| Ponto de extensão | Contrato |
+|---|---|
+| Backend | Implemente `BackendExecucao` com `nome`, `compativel(tarefa)` e `submeter(tarefa)`. A submissão devolve `SubmissaoTarefa(id_externo, coletar)`. A função `coletar` recupera os pares de bitstring e quantidade, em `tuple[tuple[str, int], ...]`, e o motor a chama via `aguardar_resultado()`. Registre a instância em `ConfiguracaoExecucao.backends`. |
+| Strategy | Implemente `escolher(tarefa, backends)` e devolva um backend recebido ou `None` se não houver escolha. O motor passa apenas candidatos compatíveis e valida a escolha. A estratégia padrão `PrimeiroCompativel` usa a ordem de registro. `PreferirBackend(nome)` escolhe o nome quando disponível entre os candidatos e recorre à estratégia padrão. |
+| Observer | Registre funções compatíveis com `ObservadorExecucao` em `ConfiguracaoExecucao.observadores`. Cada evento é um dicionário com `tipo`, `job_id` e `estado` e pode trazer identificadores de tarefa, backend ou execução. Use o observador para registrar progresso ou atualizar métricas. As contagens e os programas ficam no job, e exceções comuns de observadores são isoladas pelo controle. |
+
+Os adapters locais expõem `capacidades.max_qubits`, `capacidades.max_shots` e `capacidades.portas`. A consulta permite verificar os limites da integração antes de enviar um programa. O motor ainda chama `compativel(tarefa)` para validar cada programa submetido.
+
+A plataforma exige sessão, escopa cada job pela conta titular, captura a versão imutável do workflow, ordena as tarefas, verifica a compatibilidade e aplica os estados e a persistência. Quando a execução de uma tarefa falha, a submissão devolve o job com estado `FALHOU` e preserva os resultados já gravados. Uma interrupção capturada pelo motor produz `INTERROMPIDO`. A próxima submissão cria outro job. [Ciclo de vida e persistência](07-arquitetura/adr/0010-orquestrar-jobs-locais.md)

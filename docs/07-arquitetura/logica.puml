@@ -1,45 +1,70 @@
 @startuml
-title Arquitetura lógica da Sprint 5
+title q-orc · C4 nível 3 · Componentes do processo Python
 skinparam componentStyle rectangle
+skinparam shadowing false
 
 actor "Pessoa no terminal" as Pessoa
+database "Arquivo SQLite\n[Contêiner de dados opcional]" as Banco
 
-rectangle "q-orc · aplicação local" {
+rectangle "Aplicação local q-orc · processo Python" {
     component "CLI\nqorc.ui" as CLI
     component "Composição\nqorc.aplicacao" as Composicao
 
-    package business {
-        component "FacadeSingletonController" as Fachada
-        component "ComandoAplicacao" as Comando
-        component "Controles de autenticação,\nusuários, workflows e relatórios" as Controles
-        component "Modelo e validação\n(inclui MementoWorkflow)" as Modelo
-        component "Contratos de fábrica\ne repositórios" as Repositorios
-        component "Template Method\nGeradorRelatorioAcessos" as Gerador
-        component "Porta de diagnóstico" as Diagnostico
+    package "Negócio · contratos e regras" {
+        component "Fachada da aplicação\nFacadeSingletonController\n[Facade, Singleton]" as Fachada #FFC9C9
+        component "Despacho\nComandoAplicacao [Command]" as Comando #DDD6FE
+        component "Autenticação, usuários\ne workflows" as Controles
+        component "Relatórios e agregação\nGeradorRelatorioAcessos [Template Method]" as Relatorios #ACC5FE
+        component "Histórico recuperável\nMementoWorkflow [Memento]" as Memento #F8C9E2
+        component "ControleJobs" as Jobs
+        component "Ciclo de vida\nJob e objetos de Estado [State]" as Estado #D3D8E3
+        component "Escolha do backend\nEstrategiaSelecao [Strategy]" as Strategy #DDB98D
+        component "Assinatura de progresso\nObservadorExecucao [Observer]" as Observer #83DDD2
+        component "Porta BackendExecucao [Adapter]" as Backend #B2E8FF
+        component "Porta DiagnosticoRelatorios [Adapter]" as Diagnostico #B2E8FF
+        component "Portas dos repositórios\nRepositorioUsuarios, RepositorioEventosAcesso,\nRepositorioWorkflows, RepositorioJobs [Repository]" as Repositorios #C6ECC1
     }
 
-    package infra {
-        component "Fábricas e coleções\nRAM e SQLite" as Colecoes
+    package "Infraestrutura · implementações" {
+        component "Famílias de repositórios\nFabricaRepositoriosRAM e FabricaRepositoriosSQLite\n[Abstract Factory]" as Fabricas #FFF0AF
+        component "Coleções RAM e SQLite\n[Repository]" as Colecoes #C6ECC1
         component "CodificadorWorkflow\nAES-256-GCM" as Cifra
-        component "Renderizadores\nHTML e PDF" as Formatos
-        component "AdapterLogging" as Adapter
+        component "RelatorioHTML e RelatorioPDF\n[Template Method]" as Formatos #ACC5FE
+        component "AdapterLogging\n[Adapter]" as Logging #B2E8FF
+        component "BackendAer e BackendBraket\n[Adapter]" as Simuladores #B2E8FF
     }
 }
 
-Pessoa --> CLI : interage
-CLI --> Composicao : informa a configuração
-CLI --> Fachada : chama operações
-Composicao ..> Fachada : compõe
-Composicao ..> Repositorios : cria a família
-Composicao ..> Controles : injeta dependências
-Fachada --> Comando : despacha
-Comando --> Controles : executa operação
-Controles --> Modelo : aplica regras
-Controles --> Repositorios : usa operações
-Controles --> Gerador : solicita documento
-Controles --> Diagnostico : informa conclusão
-Colecoes ..> Repositorios : implementa
-Colecoes --> Cifra : no modo SQLite
-Formatos ..> Gerador : implementa renderizar
-Adapter ..> Diagnostico : implementa
+note top of Fachada #FFD4A8
+    Singleton
+    Uma composição ativa por processo.
+end note
+
+Pessoa --> CLI : Interage
+CLI --> Composicao : Informa a configuração
+CLI --> Fachada : Chama operações
+Composicao ..> Fachada : Compõe
+Composicao ..> Fabricas : Solicita família
+Composicao ..> Jobs : Injeta dependências
+Fachada --> Comando : Despacha
+Comando --> Controles : Executa operação
+Comando --> Relatorios : Solicita documento
+Comando --> Jobs : Submete, consulta ou lista
+Controles --> Repositorios : Usa operações
+Controles --> Memento : Recupera definição anterior
+Relatorios --> Repositorios : Consulta eventos
+Relatorios --> Diagnostico : Informa conclusão
+Jobs --> Controles : Exige identidade e lê workflow
+Jobs --> Estado : Aplica transições
+Jobs --> Repositorios : Persiste e recupera jobs
+Jobs --> Strategy : Passa opções compatíveis
+Jobs --> Observer : Publica eventos
+Jobs --> Backend : Submete tarefa
+Fabricas --> Colecoes : Cria uma família
+Colecoes ..> Repositorios : Implementa
+Colecoes --> Cifra : Autentica conteúdo cifrado
+Colecoes --> Banco : Lê e grava no modo SQLite
+Formatos ..> Relatorios : Implementa renderizar
+Logging ..> Diagnostico : Implementa
+Simuladores ..> Backend : Implementam
 @enduml
