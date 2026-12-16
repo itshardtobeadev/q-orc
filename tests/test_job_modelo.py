@@ -1,6 +1,12 @@
 import pytest
 
-from qorc.business.model.job import EstadoJob, Job, ResultadoTarefa, estado_por_nome
+from qorc.business.model.job import (
+    Estado,
+    EstadoJob,
+    Job,
+    ResultadoTarefa,
+    estado_por_nome,
+)
 from qorc.business.model.workflow import DefinicaoTarefa, DefinicaoWorkflow, Workflow
 
 
@@ -58,6 +64,28 @@ def test_job_recusa_estado_nao_concreto_e_estado_terminal_sem_reabertura():
     final = ativo.transicionar(EstadoJob.CONCLUIDO)
     with pytest.raises(ValueError):
         final.transicionar(EstadoJob.FALHOU)
+
+
+def test_job_copia_resultados_de_sequencia_para_snapshot_imutavel():
+    resultado = ResultadoTarefa("t", "aer", "run-1", 2, (("0", 2),))
+    fonte = [resultado]
+    item = Job(job().workflow, resultados=fonte)
+
+    fonte.clear()
+
+    assert item.resultados == (resultado,)
+    assert isinstance(item.resultados, tuple)
+
+
+def test_job_recusa_estado_base():
+    with pytest.raises(ValueError, match="estado de job inválido"):
+        Job(job().workflow, estado=Estado())
+
+
+@pytest.mark.parametrize("resultados", ["bad", (object(),)])
+def test_job_recusa_resultados_invalidos(resultados):
+    with pytest.raises(ValueError, match="resultados de job inválidos"):
+        Job(job().workflow, resultados=resultados)
 
 
 def test_job_propriedades_de_tarefa_ativa_e_estados_de_snapshot():

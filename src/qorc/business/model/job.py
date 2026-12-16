@@ -214,5 +214,17 @@ class Job:
             raise ValueError("identificador de job inválido") from None
         if type(self.revisao) is not int or self.revisao < 0:
             raise ValueError("revisão de job inválida")
-        if not isinstance(self.estado, Estado):
+        if type(self.estado) not in (
+            Pendente,
+            EmExecucao,
+            Concluido,
+            Falhou,
+            Interrompido,
+        ):
             raise ValueError("estado de job inválido")
+        object.__setattr__(self, "estado", _ESTADOS[self.estado.nome])
+        if not isinstance(self.resultados, (list, tuple)) or any(
+            not isinstance(resultado, ResultadoTarefa) for resultado in self.resultados
+        ):
+            raise ValueError("resultados de job inválidos")
+        object.__setattr__(self, "resultados", tuple(self.resultados))
