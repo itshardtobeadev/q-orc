@@ -18,7 +18,7 @@ Na conclusão da geração, o controle aciona uma porta de registro de diagnóst
 
 ### Uso e extensão
 
-A CLI solicita datas ISO e oferece a exportação em HTML ou PDF. Os dois formatos exibem o mesmo resumo agregado. A composição pública recebe uma fábrica de persistência e um registro de geradores por formato. A aplicação pode registrar uma subclasse que implemente `renderizar(resumo)` e selecioná-la pelo nome do formato na mesma operação da fachada. Um teste vai exercitar essa extensão pela fachada e o guia vai mostrar como reproduzi-la. A composição do negócio segue as decisões da [persistência](../../../docs/07-arquitetura/adr/0001-persistencia-substituivel.md) e da [fachada](../../../docs/07-arquitetura/adr/0004-compor-fachada-unica.md).
+A CLI solicita datas ISO e oferece a exportação em HTML ou PDF. Os dois formatos exibem o mesmo resumo agregado. A composição pública recebe uma fábrica de persistência e um registro de geradores por formato. A aplicação pode registrar uma subclasse que implemente `renderizar(resumo)` e selecioná-la pelo nome do formato na mesma operação da fachada. Um teste vai exercitar essa extensão pela fachada e o guia vai mostrar como reproduzi-la. A composição do negócio segue as decisões da [persistência](../../../../docs/07-arquitetura/adr/0001-persistencia-substituivel.md) e da [fachada](../../../../docs/07-arquitetura/adr/0004-compor-fachada-unica.md).
 
 ## Risks / Trade-offs
 
