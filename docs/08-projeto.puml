@@ -36,9 +36,17 @@ package business {
         +listar_workflows(token)
         +consultar_workflow(token, workflow_id)
         +atualizar_workflow(token, workflow_id, alteracao)
+        +desfazer_atualizacao_workflow(token, workflow_id, versao_esperada): Workflow
         +excluir_workflow(token, workflow_id, versao_esperada)
         +contar_workflows(token): int
         +gerar_relatorio(token, periodo, formato): bytes
+        -_despachar(receptor, operacao, argumentos)
+    }
+
+    class ComandoAplicacao <<imutável>> {
+        +operacao
+        +argumentos
+        +executar()
     }
 
     class ControleUsuarios {
@@ -60,6 +68,7 @@ package business {
         +listar_workflows(token)
         +consultar_workflow(token, workflow_id): Workflow
         +atualizar_workflow(token, workflow_id, alteracao): Workflow
+        +desfazer_atualizacao_workflow(token, workflow_id, versao_esperada): Workflow
         +excluir_workflow(token, workflow_id, versao_esperada)
         +contar_workflows(token): int
     }
@@ -105,6 +114,7 @@ package business {
         +listar(proprietario_id)
         +contar(proprietario_id)
         +atualizar(proprietario_id, workflow_id, alteracao)
+        +desfazer(proprietario_id, workflow_id, versao_esperada): Workflow
         +excluir(proprietario_id, workflow_id, versao_esperada)
     }
 
@@ -118,6 +128,12 @@ package business {
         +proprietario_id
         +versao
         +definicao
+        +criar_memento(): MementoWorkflow
+        +restaurar(memento): Workflow
+    }
+
+    class MementoWorkflow <<imutável>> {
+        +definicao: DefinicaoWorkflow
     }
 
     class DefinicaoWorkflow <<imutável>> {
@@ -209,6 +225,7 @@ package business {
     class WorkflowInvalido <<exception>>
     class WorkflowIndisponivel <<exception>>
     class ConflitoVersaoWorkflow <<exception>>
+    class SemMementoWorkflow <<exception>>
     class FormatoRelatorioInvalido <<exception>>
 }
 
@@ -251,6 +268,7 @@ package infra {
         +listar(proprietario_id)
         +contar(proprietario_id)
         +atualizar(proprietario_id, workflow_id, alteracao)
+        +desfazer(proprietario_id, workflow_id, versao_esperada): Workflow
         +excluir(proprietario_id, workflow_id, versao_esperada)
     }
 
@@ -260,6 +278,7 @@ package infra {
         +listar(proprietario_id)
         +contar(proprietario_id)
         +atualizar(proprietario_id, workflow_id, alteracao)
+        +desfazer(proprietario_id, workflow_id, versao_esperada): Workflow
         +excluir(proprietario_id, workflow_id, versao_esperada)
     }
 
@@ -267,6 +286,8 @@ package infra {
         +exigir_chave()
         +cifrar_definicao(workflow)
         +decifrar_definicao(identidade, payload)
+        +cifrar_memento(memento, identidade): bytes
+        +decifrar_memento(identidade, envelope): MementoWorkflow
         +criar_verificador()
         +verificar_chave(verificador)
     }
@@ -295,10 +316,13 @@ CLI ..> RelatorioPDF : registra
 CLI ..> AdapterLogging : injeta
 Aplicacao ..> FabricaRepositorios : usa
 Aplicacao ..> FacadeSingletonController : compõe
-FacadeSingletonController --> ControleUsuarios : delega
-FacadeSingletonController --> ControleAutenticacao : delega
-FacadeSingletonController --> ControleWorkflows : delega
-FacadeSingletonController --> ControleRelatorios : delega
+Aplicacao ..> ControlesAplicacao : reúne
+FacadeSingletonController ..> ControlesAplicacao : recebe na composição
+FacadeSingletonController ..> ComandoAplicacao : cria e executa
+ComandoAplicacao ..> ControleUsuarios : executa operação
+ComandoAplicacao ..> ControleAutenticacao : executa operação
+ComandoAplicacao ..> ControleWorkflows : executa operação
+ComandoAplicacao ..> ControleRelatorios : executa operação
 ControleUsuarios --> RepositorioUsuarios
 ControleUsuarios ..> Usuario
 ControleUsuarios ..> DadosCadastro
@@ -330,7 +354,9 @@ GeradorRelatorioAcessos ..> EventoAcesso : agrega
 GeradorRelatorioAcessos ..> ResumoAcessos : cria
 ResumoAcessos --> PeriodoAcessos
 Workflow --> Usuario : proprietário por ID
-Workflow *-- "1" DefinicaoWorkflow
+Workflow --> "1" DefinicaoWorkflow
+Workflow ..> MementoWorkflow : captura e restaura
+MementoWorkflow --> "1" DefinicaoWorkflow : definição anterior
 DefinicaoWorkflow *-- "1..*" DefinicaoTarefa
 AlteracaoWorkflow --> "1" DefinicaoWorkflow
 DefinicaoWorkflow ..> WorkflowInvalido
@@ -374,13 +400,18 @@ ColecaoEventosRAM ..> EventoAcesso
 ColecaoEventosSQLite ..> EventoAcesso
 ColecaoEventosSQLite ..> FalhaArmazenamento
 ColecaoWorkflowsRAM ..> Workflow
+ColecaoWorkflowsRAM --> MementoWorkflow : guarda por workflow
 ColecaoWorkflowsRAM ..> WorkflowIndisponivel
 ColecaoWorkflowsRAM ..> ConflitoVersaoWorkflow
+ColecaoWorkflowsRAM ..> SemMementoWorkflow
 ColecaoWorkflowsSQLite ..> Workflow
+ColecaoWorkflowsSQLite ..> MementoWorkflow : persiste cifrado
 ColecaoWorkflowsSQLite ..> WorkflowIndisponivel
 ColecaoWorkflowsSQLite ..> ConflitoVersaoWorkflow
+ColecaoWorkflowsSQLite ..> SemMementoWorkflow
 ColecaoWorkflowsSQLite ..> FalhaArmazenamento
 ColecaoWorkflowsSQLite --> CodificadorWorkflow
 CodificadorWorkflow ..> DefinicaoWorkflow
+CodificadorWorkflow ..> MementoWorkflow : cifra e autentica
 CodificadorWorkflow ..> FalhaArmazenamento
 @enduml

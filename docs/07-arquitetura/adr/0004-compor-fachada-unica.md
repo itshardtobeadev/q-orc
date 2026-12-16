@@ -6,6 +6,8 @@
 
 A Sprint 4 compõe a fachada com `compor_aplicacao` e inclui o controle de relatórios. [Projeto detalhado](../../08-projeto.md)
 
+A Sprint 5 mantém o ciclo de vida da fachada e despacha as operações de negócio por Command. [ADR-0008](0008-despachar-operacoes-por-command.md)
+
 ## Contexto
 
 A Sprint 3 reúne autenticação, operações de contas e operações de workflows. A interface precisa de um ponto de entrada comum. A mesma identificação de sessão deve ser usada pelos controles, com armazenamento escolhido na inicialização.

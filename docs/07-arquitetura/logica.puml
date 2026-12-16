@@ -1,5 +1,5 @@
 @startuml
-title Arquitetura lógica da Sprint 4
+title Arquitetura lógica da Sprint 5
 skinparam componentStyle rectangle
 
 actor "Pessoa no terminal" as Pessoa
@@ -10,8 +10,9 @@ rectangle "q-orc · aplicação local" {
 
     package business {
         component "FacadeSingletonController" as Fachada
+        component "ComandoAplicacao" as Comando
         component "Controles de autenticação,\nusuários, workflows e relatórios" as Controles
-        component "Modelo e validação" as Modelo
+        component "Modelo e validação\n(inclui MementoWorkflow)" as Modelo
         component "Contratos de fábrica\ne repositórios" as Repositorios
         component "Template Method\nGeradorRelatorioAcessos" as Gerador
         component "Porta de diagnóstico" as Diagnostico
@@ -31,7 +32,8 @@ CLI --> Fachada : chama operações
 Composicao ..> Fachada : compõe
 Composicao ..> Repositorios : cria a família
 Composicao ..> Controles : injeta dependências
-Fachada --> Controles : delega
+Fachada --> Comando : despacha
+Comando --> Controles : executa operação
 Controles --> Modelo : aplica regras
 Controles --> Repositorios : usa operações
 Controles --> Gerador : solicita documento

@@ -6,8 +6,8 @@
 |---|---|
 | `qorc.ui` | Menu, leitura de entradas e JSON, exportação dos documentos e retenção do token em memória. |
 | `qorc.aplicacao` | Composição da fachada e dos controles a partir da fábrica de repositórios e das extensões de relatório. |
-| `qorc.business.control` | Fachada, autenticação, sessões, operações administrativas de contas, workflows por titular e geração de relatórios. |
-| `qorc.business.model` | Contas, identidades, eventos de autenticação, definições de workflows, período e resumo de acessos. |
+| `qorc.business.control` | Fachada, despacho de comandos, autenticação, sessões, operações administrativas de contas, workflows por titular e geração de relatórios. |
+| `qorc.business.model` | Contas, identidades, eventos de autenticação, definições e mementos de workflows, período e resumo de acessos. |
 | `qorc.business.repositorios` | Contratos para persistência de usuários, eventos e workflows e para criação da família de repositórios. |
 | `qorc.infra` | Fábricas e coleções RAM e SQLite, criptografia autenticada de definições, renderizadores HTML/PDF e adaptador de logging. |
 
@@ -27,10 +27,12 @@ O [diagrama de classes](08-projeto.puml) mostra a fachada, os controles, os mode
 | Abstract Factory | `FabricaRepositorios`, `FabricaRepositoriosRAM`, `FabricaRepositoriosSQLite`, `Repositorios` | Cria a família de repositórios escolhida na composição. |
 | Adapter | `DiagnosticoRelatorios`, `AdapterLogging`, `logging.Logger` | Traduz o diagnóstico de conclusão da renderização em uma chamada ao logger. |
 | Template Method | `GeradorRelatorioAcessos`, `RelatorioHTML`, `RelatorioPDF` | Agrega eventos em `gerar` e delega a representação do resumo ao método `renderizar`. |
+| Command | `FacadeSingletonController`, `ComandoAplicacao` e controles de autenticação, usuários, workflows e relatórios | Encapsula o método do controle e seus argumentos. A fachada despacha o comando de forma síncrona. |
+| Memento | `Workflow`, `MementoWorkflow`, `ColecaoWorkflowsRAM`, `ColecaoWorkflowsSQLite` | Guarda a definição anterior à última atualização bem-sucedida e consome esse estado ao restaurá-la como uma nova versão. |
 
 ## 4. Fachada, sessão e autorização
 
-A CLI abre uma composição por processo com `compor_aplicacao`. A fachada delega aos controles e recebe o token em cada operação protegida. O controle de autenticação verifica login e senha e mantém a sessão em memória. O controle de usuários exige o papel `ADMIN` para cadastrar e listar contas. Cada coleção de usuários permite inicializar o primeiro administrador enquanto estiver vazia.
+A CLI abre uma composição por processo com `compor_aplicacao`. A fachada recebe o token em cada operação protegida. `_despachar` exige uma composição ativa, encapsula a operação do controle e seus argumentos em `ComandoAplicacao` e chama `executar`. O controle de autenticação verifica login e senha e mantém a sessão em memória. O controle de usuários exige o papel `ADMIN` para cadastrar e listar contas. Cada coleção de usuários permite inicializar o primeiro administrador enquanto estiver vazia. [ADR-0008](07-arquitetura/adr/0008-despachar-operacoes-por-command.md)
 
 O controle de workflows obtém o identificador da conta por `ControleAutenticacao.exigir_identidade(token)`. A criação utiliza essa conta como proprietária, e as outras consultas e mutações usam seu escopo. A indisponibilidade de um identificador é a mesma quando ele está ausente ou pertence a terceiro. Uma conta administrativa acessa os próprios workflows. [ADR-0002](07-arquitetura/adr/0002-sessao-administrativa-local.md) · [ADR-0004](07-arquitetura/adr/0004-compor-fachada-unica.md)
 
@@ -44,7 +46,9 @@ O controle de autenticação grava o evento antes de abrir a sessão. O evento c
 
 `Workflow` possui identificador, proprietário, versão e uma `DefinicaoWorkflow` imutável. A definição contém nome, descrição opcional e uma ou mais `DefinicaoTarefa`. A validação confere campos e dependências e rejeita referências inválidas, duplicatas e ciclos. A execução e a verificação da sintaxe OpenQASM ficam para a integração de backends. A alteração usa `AlteracaoWorkflow` para reunir a versão esperada e a definição inteira que substitui a anterior.
 
-A coleção RAM protege a leitura da versão e a mutação com o mesmo lock. A coleção SQLite usa transações para essas operações e persiste o conteúdo com `CodificadorWorkflow`. Uma alteração aceita incrementa a versão e mantém o identificador e o proprietário. A exclusão remove a definição corrente. A listagem devolve identificador, nome e versão. A contagem usa apenas o escopo da conta e funciona sem a chave de definições. [ADR-0005](07-arquitetura/adr/0005-proteger-definicoes-workflow.md)
+A coleção RAM protege a leitura da versão e a mutação com o mesmo lock. A coleção SQLite usa transações para essas operações e persiste o conteúdo com `CodificadorWorkflow`. Uma alteração aceita incrementa a versão, mantém o identificador e o proprietário e substitui o memento pela definição que estava vigente. A exclusão remove a definição corrente e o memento associado. A listagem devolve identificador, nome e versão. A contagem usa apenas o escopo da conta e funciona sem a chave de definições. [ADR-0005](07-arquitetura/adr/0005-proteger-definicoes-workflow.md) · [ADR-0009](07-arquitetura/adr/0009-proteger-memento-workflow.md)
+
+`Workflow.criar_memento()` captura a definição em `MementoWorkflow`. Para desfazer, o controle de workflows valida a sessão e passa ao repositório o ID do titular, o identificador do workflow e a versão esperada. O repositório verifica a versão e chama `Workflow.restaurar(memento)` para obter a próxima versão. A gravação da definição restaurada e o consumo do memento são atômicos. Quando o workflow próprio está na versão esperada e fica sem estado recuperável, o repositório lança `SemMementoWorkflow`. [RF16](../openspec/specs/workflows/spec.md#requirement-rf16--desfazer-a-última-atualização-de-workflow)
 
 ## Dependências
 

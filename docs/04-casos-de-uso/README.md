@@ -22,5 +22,6 @@ O diagrama marca as capacidades planejadas em um grupo próprio. A [visão do si
 | UC08 Atualizar workflow | Pessoa com conta | RF11, RF14, NF-SEG-02 | [UC08](UC08-atualizar-workflow.md) |
 | UC09 Excluir workflow | Pessoa com conta | RF12, NF-SEG-02 | — |
 | UC10 Gerar relatório de estatísticas de acesso | Administrador | [RF15](../../openspec/specs/relatorios-de-acesso/spec.md), RF08 | — |
+| UC11 Desfazer a última atualização de workflow | Pessoa com conta | [RF16](../../openspec/specs/workflows/spec.md#requirement-rf16--desfazer-a-última-atualização-de-workflow), NF-SEG-02 | — |
 
 UC07 reúne a listagem, a consulta detalhada e a contagem no escopo da conta autenticada. Os [requisitos e cenários de aceitação](../../openspec/specs/) ficam no OpenSpec.

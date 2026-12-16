@@ -6,6 +6,7 @@ import pytest
 from qorc.business.model.workflow import (
     DefinicaoTarefa,
     DefinicaoWorkflow,
+    MementoWorkflow,
     Workflow,
     WorkflowInvalido,
 )
@@ -229,6 +230,37 @@ def deve_ocultar_programa_da_representacao_publica():
     assert QASM_BELL not in repr(tarefa)
     assert QASM_BELL not in repr(definicao)
     assert QASM_BELL not in repr(workflow)
+
+
+def deve_criar_memento_immutavel_e_restaurar_nova_versao():
+    definicao = DefinicaoWorkflow("Experimento", [DefinicaoTarefa("q", QASM_BELL, 8)])
+    workflow = Workflow("conta", definicao, id="wf", versao=4)
+    memento = workflow.criar_memento()
+    restaurado = Workflow(
+        "conta",
+        DefinicaoWorkflow("Nova", [DefinicaoTarefa("q", QASM_BELL, 9)]),
+        id="wf",
+        versao=5,
+    ).restaurar(memento)
+    assert restaurado.definicao == definicao
+    assert (restaurado.id, restaurado.proprietario_id, restaurado.versao) == (
+        "wf",
+        "conta",
+        6,
+    )
+    assert QASM_BELL not in repr(memento)
+    with pytest.raises(FrozenInstanceError):
+        memento.definicao = definicao
+
+
+def deve_rejeitar_memento_ou_restauracao_invalidos():
+    with pytest.raises(WorkflowInvalido, match="memento"):
+        MementoWorkflow(None)
+    workflow = Workflow(
+        "conta", DefinicaoWorkflow("Experimento", [DefinicaoTarefa("q", QASM_BELL, 8)])
+    )
+    with pytest.raises(WorkflowInvalido, match="memento"):
+        workflow.restaurar(None)
 
 
 @pytest.mark.parametrize(

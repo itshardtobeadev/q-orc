@@ -7,6 +7,7 @@ from pathlib import Path
 from qorc.business.model.erros import FalhaArmazenamento
 from qorc.business.model.workflow import (
     ConflitoVersaoWorkflow,
+    SemMementoWorkflow,
     Workflow,
     WorkflowIndisponivel,
 )
@@ -28,6 +29,13 @@ class ColecaoWorkflowsSQLite:
                         id TEXT PRIMARY KEY NOT NULL,
                         proprietario_id TEXT NOT NULL REFERENCES usuarios(id),
                         versao INTEGER NOT NULL CHECK (versao > 0),
+                        envelope BLOB NOT NULL
+                    )"""
+                )
+                conexao.execute(
+                    """CREATE TABLE IF NOT EXISTS mementos (
+                        workflow_id TEXT PRIMARY KEY NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+                        versao_restauravel INTEGER NOT NULL CHECK (versao_restauravel > 0),
                         envelope BLOB NOT NULL
                     )"""
                 )
@@ -121,16 +129,27 @@ class ColecaoWorkflowsSQLite:
                 owner, versao, _ = linha
                 if versao != alteracao.versao_esperada:
                     raise ConflitoVersaoWorkflow("versão do workflow desatualizada")
-                self._materializar(workflow_id, linha)
+                atual = self._materializar(workflow_id, linha)
                 if versao >= 2**63 - 1:
                     raise FalhaArmazenamento("falha no armazenamento")
                 novo = Workflow(
                     owner, alteracao.definicao, id=workflow_id, versao=versao + 1
                 )
+                memento = self._codificador.cifrar_memento(
+                    atual.criar_memento(),
+                    (owner, workflow_id, novo.versao),
+                )
                 envelope = self._codificador.cifrar_definicao(novo)
                 cursor = conexao.execute(
                     "UPDATE workflows SET versao = ?, envelope = ? WHERE id = ? AND proprietario_id = ? AND versao = ?",
                     (novo.versao, envelope, workflow_id, proprietario_id, versao),
+                )
+                if cursor.rowcount != 1:
+                    raise FalhaArmazenamento("falha no armazenamento")
+                cursor = conexao.execute(
+                    "INSERT INTO mementos(workflow_id, versao_restauravel, envelope) VALUES (?, ?, ?) "
+                    "ON CONFLICT(workflow_id) DO UPDATE SET versao_restauravel = excluded.versao_restauravel, envelope = excluded.envelope",
+                    (workflow_id, novo.versao, memento),
                 )
                 if cursor.rowcount != 1:
                     raise FalhaArmazenamento("falha no armazenamento")
@@ -163,6 +182,57 @@ class ColecaoWorkflowsSQLite:
                 if cursor.rowcount != 1:
                     raise FalhaArmazenamento("falha no armazenamento")
                 conexao.commit()
+        except (OSError, sqlite3.Error) as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+
+    def desfazer(self, proprietario_id, workflow_id, versao_esperada) -> Workflow:
+        try:
+            self._codificador.exigir_chave()
+            conexao = self._conectar_existente()
+            with closing(conexao):
+                conexao.execute("PRAGMA foreign_keys = ON")
+                conexao.execute("BEGIN IMMEDIATE")
+                self._validar_verificador(conexao)
+                linha = conexao.execute(
+                    "SELECT proprietario_id, versao, envelope FROM workflows WHERE id = ? AND proprietario_id = ?",
+                    (workflow_id, proprietario_id),
+                ).fetchone()
+                if linha is None:
+                    raise WorkflowIndisponivel("workflow indisponível")
+                owner, versao, _ = linha
+                if versao != versao_esperada:
+                    raise ConflitoVersaoWorkflow("versão do workflow desatualizada")
+                if versao >= 2**63 - 1:
+                    raise FalhaArmazenamento("falha no armazenamento")
+                atual = self._materializar(workflow_id, linha)
+                registro = conexao.execute(
+                    "SELECT versao_restauravel, envelope FROM mementos WHERE workflow_id = ?",
+                    (workflow_id,),
+                ).fetchone()
+                if registro is None:
+                    raise SemMementoWorkflow("não há atualização para desfazer")
+                versao_memento, envelope_memento = registro
+                if versao_memento != versao:
+                    raise FalhaArmazenamento("falha no armazenamento")
+                memento = self._codificador.decifrar_memento(
+                    (owner, workflow_id, versao), envelope_memento
+                )
+                restaurado = atual.restaurar(memento)
+                envelope = self._codificador.cifrar_definicao(restaurado)
+                cursor = conexao.execute(
+                    "UPDATE workflows SET versao = ?, envelope = ? WHERE id = ? AND proprietario_id = ? AND versao = ?",
+                    (restaurado.versao, envelope, workflow_id, proprietario_id, versao),
+                )
+                if cursor.rowcount != 1:
+                    raise FalhaArmazenamento("falha no armazenamento")
+                cursor = conexao.execute(
+                    "DELETE FROM mementos WHERE workflow_id = ? AND versao_restauravel = ?",
+                    (workflow_id, versao),
+                )
+                if cursor.rowcount != 1:
+                    raise FalhaArmazenamento("falha no armazenamento")
+                conexao.commit()
+                return restaurado
         except (OSError, sqlite3.Error) as erro:
             raise FalhaArmazenamento("falha no armazenamento") from erro
 
