@@ -1,4 +1,6 @@
 @startuml
+title q-orc · C4 nível 4 · Classes de projeto e padrões
+skinparam shadowing false
 left to right direction
 hide empty members
 
@@ -11,18 +13,20 @@ package ui {
 package aplicacao {
     class "qorc.aplicacao" as Aplicacao <<module>> {
         +compor_aplicacao(fabrica, geradores, diagnostico)
+        +compor_orquestracao(fabrica, execucao, relatorios)
     }
 }
 
 package business {
-    class ControlesAplicacao <<imutável>> {
+    class ControlesAplicacao <<imutável>> #FFC9C9 {
         +autenticacao: ControleAutenticacao
         +usuarios: ControleUsuarios
         +workflows: ControleWorkflows
         +relatorios: ControleRelatorios
+        +jobs: ControleJobs
     }
 
-    class FacadeSingletonController {
+    class FacadeSingletonController #FFC9C9 {
         {static} +compor(autenticacao, controle_usuarios, controle_workflows)
         {static} +compor_controles(controles: ControlesAplicacao)
         +abrir_sessao(login, senha)
@@ -40,10 +44,13 @@ package business {
         +excluir_workflow(token, workflow_id, versao_esperada)
         +contar_workflows(token): int
         +gerar_relatorio(token, periodo, formato): bytes
+        +submeter_job(token, workflow_id): Job
+        +consultar_job(token, job_id): Job
+        +listar_jobs(token)
         -_despachar(receptor, operacao, argumentos)
     }
 
-    class ComandoAplicacao <<imutável>> {
+    class ComandoAplicacao <<imutável>> #DDD6FE {
         +operacao
         +argumentos
         +executar()
@@ -82,33 +89,34 @@ package business {
         +diagnostico
     }
 
-    abstract class GeradorRelatorioAcessos {
+    abstract class GeradorRelatorioAcessos #ACC5FE {
         +gerar(periodo, eventos): bytes
         {abstract} +renderizar(resumo): bytes
     }
 
-    interface DiagnosticoRelatorios {
+    interface DiagnosticoRelatorios #B2E8FF {
         +relatorio_gerado()
     }
 
-    interface FabricaRepositorios {
+    interface FabricaRepositorios #FFF0AF {
         +criar(): Repositorios
     }
 
-    class Repositorios <<imutável>> {
+    class Repositorios <<imutável>> #FFF0AF {
         +usuarios: RepositorioUsuarios
         +workflows: RepositorioWorkflows
         +eventos: RepositorioEventosAcesso
+        +jobs: RepositorioJobs
     }
 
-    interface RepositorioUsuarios {
+    interface RepositorioUsuarios #C6ECC1 {
         +adicionar(usuario)
         +obter_todos()
         +buscar_por_login(login)
         +inicializar_administrador(usuario)
     }
 
-    interface RepositorioWorkflows {
+    interface RepositorioWorkflows #C6ECC1 {
         +adicionar(workflow)
         +buscar(proprietario_id, workflow_id)
         +listar(proprietario_id)
@@ -118,12 +126,12 @@ package business {
         +excluir(proprietario_id, workflow_id, versao_esperada)
     }
 
-    interface RepositorioEventosAcesso {
+    interface RepositorioEventosAcesso #C6ECC1 {
         +registrar_evento(evento)
         +listar_no_periodo(inicio_utc, fim_utc)
     }
 
-    class Workflow {
+    class Workflow #F8C9E2 {
         +id
         +proprietario_id
         +versao
@@ -132,7 +140,7 @@ package business {
         +restaurar(memento): Workflow
     }
 
-    class MementoWorkflow <<imutável>> {
+    class MementoWorkflow <<imutável>> #F8C9E2 {
         +definicao: DefinicaoWorkflow
     }
 
@@ -227,42 +235,139 @@ package business {
     class ConflitoVersaoWorkflow <<exception>>
     class SemMementoWorkflow <<exception>>
     class FormatoRelatorioInvalido <<exception>>
+
+    class ControleJobs {
+        +submeter_job(token, workflow_id): Job
+        +consultar_job(token, job_id): Job
+        +listar_jobs(token)
+    }
+
+    class AcessoJobs <<imutável>> {
+        +consultar_workflow
+        +exigir_identidade
+    }
+
+    class ConfiguracaoExecucao <<imutável>> #83DDD2 {
+        +backends
+        +estrategia
+        +observadores
+    }
+
+    interface EstrategiaSelecao #DDB98D {
+        +escolher(tarefa, backends)
+    }
+
+    class PrimeiroCompativel #DDB98D {
+        +escolher(tarefa, backends)
+    }
+
+    class PreferirBackend #DDB98D {
+        +escolher(tarefa, backends)
+    }
+
+    interface ObservadorExecucao #83DDD2 {
+        +__call__(evento)
+    }
+
+    interface BackendExecucao #B2E8FF {
+        +nome
+        +compativel(tarefa): bool
+        +submeter(tarefa): SubmissaoTarefa
+    }
+
+    class SubmissaoTarefa <<imutável>> {
+        +id_externo
+        +coletar
+        +aguardar_resultado()
+    }
+
+    interface RepositorioJobs #C6ECC1 {
+        +adicionar(job)
+        +salvar(job): Job
+        +buscar(proprietario_id, job_id): Job
+        +listar(proprietario_id)
+        +guardar_execucao(aguardar)
+    }
+
+    class Job <<imutável>> #D3D8E3 {
+        +id
+        +workflow: Workflow
+        +estado: Estado
+        +resultados
+        +falha
+        +criado_em
+        +atualizado_em
+        +revisao
+        +tarefa_ativa: TarefaEmExecucao
+        +proprietario_id
+        +estados_tarefas
+        +atualizar_tarefa(tarefa_ativa): Job
+        +transicionar(estado, resultado, falha): Job
+    }
+
+    class Estado #D3D8E3 {
+        +nome
+        +transicionar(job, estado, resultado, falha): Job
+    }
+
+    class Pendente #D3D8E3
+    class EmExecucao #D3D8E3
+    class Concluido #D3D8E3
+    class Falhou #D3D8E3
+    class Interrompido #D3D8E3
+
+    class ResultadoTarefa <<imutável>> {
+        +tarefa_id
+        +backend
+        +execucao_id
+        +shots
+        +contagens
+    }
+
+    class TarefaEmExecucao <<imutável>> {
+        +tarefa_id
+        +backend
+        +execucao_id
+    }
+
+    class JobIndisponivel <<exception>>
+    class ConflitoRevisaoJob <<exception>>
 }
 
 package infra {
-    class FabricaRepositoriosRAM {
+    class FabricaRepositoriosRAM #FFF0AF {
         +criar(): Repositorios
     }
 
-    class FabricaRepositoriosSQLite {
+    class FabricaRepositoriosSQLite #FFF0AF {
         +criar(): Repositorios
     }
 
-    class ColecaoUsuariosRAM {
+    class ColecaoUsuariosRAM #C6ECC1 {
         +adicionar(usuario)
         +obter_todos()
         +buscar_por_login(login)
         +inicializar_administrador(usuario)
     }
 
-    class ColecaoUsuariosSQLite {
+    class ColecaoUsuariosSQLite #C6ECC1 {
         +adicionar(usuario)
         +obter_todos()
         +buscar_por_login(login)
         +inicializar_administrador(usuario)
     }
 
-    class ColecaoEventosRAM {
+    class ColecaoEventosRAM #C6ECC1 {
         +registrar_evento(evento)
         +listar_no_periodo(inicio_utc, fim_utc)
     }
 
-    class ColecaoEventosSQLite {
+    class ColecaoEventosSQLite #C6ECC1 {
         +registrar_evento(evento)
         +listar_no_periodo(inicio_utc, fim_utc)
     }
 
-    class ColecaoWorkflowsRAM {
+    class ColecaoWorkflowsRAM #C6ECC1 {
         +adicionar(workflow)
         +buscar(proprietario_id, workflow_id)
         +listar(proprietario_id)
@@ -272,7 +377,7 @@ package infra {
         +excluir(proprietario_id, workflow_id, versao_esperada)
     }
 
-    class ColecaoWorkflowsSQLite {
+    class ColecaoWorkflowsSQLite #C6ECC1 {
         +adicionar(workflow)
         +buscar(proprietario_id, workflow_id)
         +listar(proprietario_id)
@@ -292,20 +397,55 @@ package infra {
         +verificar_chave(verificador)
     }
 
-    class RelatorioHTML {
+    class RelatorioHTML #ACC5FE {
         +renderizar(resumo): bytes
     }
 
-    class RelatorioPDF {
+    class RelatorioPDF #ACC5FE {
         +renderizar(resumo): bytes
     }
 
-    class AdapterLogging {
+    class AdapterLogging #B2E8FF {
         +relatorio_gerado()
+    }
+
+    class ColecaoJobsRAM #C6ECC1 {
+        +adicionar(job)
+        +salvar(job): Job
+        +buscar(proprietario_id, job_id): Job
+        +listar(proprietario_id)
+        +guardar_execucao(aguardar)
+    }
+
+    class ColecaoJobsSQLite #C6ECC1 {
+        +adicionar(job)
+        +salvar(job): Job
+        +buscar(proprietario_id, job_id): Job
+        +listar(proprietario_id)
+        +guardar_execucao(aguardar)
+    }
+
+    class BackendAer #B2E8FF {
+        +nome = "aer"
+        +compativel(tarefa): bool
+        +submeter(tarefa): SubmissaoTarefa
+    }
+
+    class BackendBraket #B2E8FF {
+        +nome = "braket"
+        +compativel(tarefa): bool
+        +submeter(tarefa): SubmissaoTarefa
     }
 }
 
-class "logging.Logger" as Logger <<biblioteca>>
+class "logging.Logger" as Logger <<biblioteca>> #B2E8FF
+class "qiskit_aer.AerSimulator" as AerSimulator <<biblioteca>> #B2E8FF
+class "braket.devices.LocalSimulator" as LocalSimulator <<biblioteca>> #B2E8FF
+
+note top of FacadeSingletonController #FFD4A8
+    **Singleton**
+    Uma composição ativa por processo.
+end note
 
 CLI ..> Aplicacao : configura
 CLI ..> FacadeSingletonController : chama
@@ -414,4 +554,61 @@ ColecaoWorkflowsSQLite --> CodificadorWorkflow
 CodificadorWorkflow ..> DefinicaoWorkflow
 CodificadorWorkflow ..> MementoWorkflow : cifra e autentica
 CodificadorWorkflow ..> FalhaArmazenamento
+
+CLI ..> BackendAer : registra com --simuladores
+CLI ..> BackendBraket : registra com --simuladores
+Aplicacao ..> ConfiguracaoExecucao : recebe integração
+ComandoAplicacao ..> ControleJobs : executa operação
+ControlesAplicacao --> ControleJobs
+ControleJobs --> AcessoJobs : consulta sessão e definição
+AcessoJobs ..> ControleAutenticacao : exige identidade
+AcessoJobs ..> ControleWorkflows : consulta workflow
+ControleJobs --> RepositorioJobs : grava revisões
+ControleJobs --> ConfiguracaoExecucao
+ControleJobs ..> EstrategiaSelecao : passa backends compatíveis
+ControleJobs ..> ObservadorExecucao : notifica progresso
+ControleJobs ..> Job : inicia e transiciona
+ConfiguracaoExecucao --> BackendExecucao : registra
+ConfiguracaoExecucao --> EstrategiaSelecao : configura
+ConfiguracaoExecucao --> ObservadorExecucao : registra
+PrimeiroCompativel ..|> EstrategiaSelecao
+PreferirBackend ..|> EstrategiaSelecao
+BackendExecucao ..> DefinicaoTarefa : recebe
+BackendExecucao ..> SubmissaoTarefa : devolve
+Pendente --|> Estado
+EmExecucao --|> Estado
+Concluido --|> Estado
+Falhou --|> Estado
+Interrompido --|> Estado
+Job --> "1" Workflow : versão submetida
+Job --> "1" Estado : delega transições
+Job *-- "0..*" ResultadoTarefa
+Job *-- "0..1" TarefaEmExecucao
+Repositorios --> RepositorioJobs
+FabricaRepositoriosRAM ..> ColecaoJobsRAM : cria
+FabricaRepositoriosSQLite ..> ColecaoJobsSQLite : cria
+ColecaoJobsRAM ..|> RepositorioJobs
+ColecaoJobsSQLite ..|> RepositorioJobs
+RepositorioJobs ..> JobIndisponivel
+RepositorioJobs ..> ConflitoRevisaoJob
+ColecaoJobsSQLite --> CodificadorWorkflow : cifra e autentica
+BackendAer ..|> BackendExecucao
+BackendBraket ..|> BackendExecucao
+BackendAer --> AerSimulator : submete e coleta
+BackendBraket --> LocalSimulator : submete e coleta
+
+legend bottom
+| Padrão | Participantes | Finalidade |
+|<#FFC9C9> Facade | FacadeSingletonController, ControlesAplicacao e controles | Expõe as operações dos controles em um ponto de entrada |
+|<#FFD4A8> Singleton | FacadeSingletonController | Limita a fachada a uma composição ativa por processo |
+|<#C6ECC1> Repository | RepositorioUsuarios, RepositorioEventosAcesso, RepositorioWorkflows, RepositorioJobs e coleções RAM/SQLite | Dá ao negócio contratos de persistência |
+|<#FFF0AF> Abstract Factory | FabricaRepositorios, FabricaRepositoriosRAM, FabricaRepositoriosSQLite, Repositorios | Cria a família RAM ou SQLite |
+|<#B2E8FF> Adapter | DiagnosticoRelatorios, AdapterLogging, BackendExecucao, BackendAer, BackendBraket e bibliotecas adaptadas | Traduz as chamadas de logging, Aer e Braket |
+|<#ACC5FE> Template Method | GeradorRelatorioAcessos, RelatorioHTML, RelatorioPDF | Agrega acessos e delega a renderização |
+|<#DDD6FE> Command | FacadeSingletonController, ComandoAplicacao e controles | Encapsula a chamada e os argumentos de cada controle |
+|<#F8C9E2> Memento | Workflow, MementoWorkflow, ColecaoWorkflowsRAM, ColecaoWorkflowsSQLite | Guarda a definição anterior para restaurá-la uma vez |
+|<#DDB98D> Strategy | ControleJobs, EstrategiaSelecao, PrimeiroCompativel, PreferirBackend | Escolhe um backend entre os compatíveis |
+|<#83DDD2> Observer | ControleJobs, ConfiguracaoExecucao, ObservadorExecucao e funções inscritas | Notifica funções inscritas sobre o progresso |
+|<#D3D8E3> State | Job, Estado, Pendente, EmExecucao, Concluido, Falhou, Interrompido | Aplica as transições e ações válidas no estado do job |
+endlegend
 @enduml

@@ -1,8 +1,8 @@
 # q-orc
 
-Framework em desenvolvimento para orquestrar programas em computadores quânticos. O serviço previsto oferecerá uma API para submeter trabalhos, escolher recursos compatíveis, acompanhar a execução e recuperar os resultados. Simuladores locais serão usados no desenvolvimento e nos testes dos backends.
+Framework Python para orquestrar programas quânticos. A CLI e a interface Python permitem submeter workflows, executar tarefas em simuladores locais e recuperar estados e contagens de medição.
 
-A CLI oferece gerenciamento de contas com autenticação e registro de acessos. Administradores podem exportar estatísticas de acesso em HTML e PDF. Cada conta pode gerenciar suas próprias definições de workflows quânticos em RAM ou SQLite, inclusive desfazer a última atualização.
+A CLI oferece gerenciamento de contas com autenticação e registro de acessos. Administradores podem exportar estatísticas de acesso em HTML e PDF. Cada conta gerencia seus próprios workflows, pode desfazer a última atualização e consulta os próprios jobs.
 
 Projeto da disciplina de Métodos e Projeto de Software, no Centro de Informática da UFPB.
 
@@ -19,7 +19,7 @@ q-orc
 
 Com o armazenamento vazio, selecione **Inicializar administrador** e informe o login e a senha. Depois selecione **Entrar**. Somente sessões de administrador podem cadastrar e listar contas. A listagem exibe login e papel. Para trocar de conta, selecione **Encerrar sessão** antes de entrar novamente. A senha é digitada sem eco.
 
-Por padrão, `q-orc` mantém contas e workflows em memória até o fim do processo. Para mantê-los entre execuções, informe um arquivo SQLite ao iniciar:
+Por padrão, `q-orc` mantém contas, eventos, workflows e jobs em memória até o fim do processo. Para mantê-los entre execuções, informe um arquivo SQLite ao iniciar:
 
 ```sh
 q-orc --sqlite usuarios.sqlite3
@@ -48,7 +48,7 @@ Entre com uma conta e use **Criar workflow**. Informe o caminho de um arquivo JS
   "tarefas": [
     {
       "id": "medir",
-      "programa_openqasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc = measure q;\n",
+      "programa_openqasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc[0] = measure q[0];\nc[1] = measure q[1];\n",
       "shots": 128,
       "dependencias": []
     }
@@ -68,16 +68,29 @@ export QORC_CHAVE_WORKFLOW="$(python -c 'from secrets import token_urlsafe; prin
 q-orc --sqlite usuarios.sqlite3
 ```
 
-Os programas ficam guardados como parte da definição. Sua validação de sintaxe e execução pelos backends pertencem à integração de execução.
+Os programas ficam guardados como parte da definição. Os backends verificam a sintaxe e o subconjunto aceito quando o workflow é submetido.
 
 No SQLite, a definição anterior também fica cifrada e pode ser restaurada após reabrir o banco com a mesma chave e entrar na conta titular. Para workflows existentes antes desta versão, uma atualização bem-sucedida passa a disponibilizar a restauração. [RF16](openspec/specs/workflows/spec.md#requirement-rf16--desfazer-a-última-atualização-de-workflow)
+
+## Executar workflows
+
+Instale o extra opcional e habilite os dois simuladores locais na partida. Para persistir os jobs, acrescente `--sqlite usuarios.sqlite3` e reutilize a chave do banco.
+
+```sh
+python -m pip install '.[simuladores]'
+q-orc --simuladores
+```
+
+Entre na conta e crie um workflow, por exemplo com o `bell.json` acima. Use **14. Submeter job** com o ID do workflow. A submissão executa as tarefas sequencialmente, respeitando as dependências, e devolve o job ao terminar. Use **15. Consultar job** com o ID do job para recuperar o estado, os estados das tarefas e as contagens já gravadas. Use **16. Listar jobs** para encontrar os IDs da sua conta. As três operações exibem a saída em JSON.
+
+A CLI usa o primeiro backend compatível na ordem Aer, Braket. Se nenhum backend puder executar uma tarefa, a submissão registra e devolve o job com estado `FALHOU`. Um job preserva a versão que recebeu, inclusive se o workflow for editado ou excluído depois. No SQLite, a definição submetida e os resultados ficam cifrados e autenticados com a chave da instalação. Uma consulta ou listagem após reiniciar pode registrar uma execução anterior como `INTERROMPIDO`. [Subconjunto OpenQASM, exemplo e extensões em Python](docs/09-guia-python.md#executar-um-workflow-com-aer-e-braket)
 
 ## Verificação
 
 Para executar as verificações de Python:
 
 ```sh
-python -m pip install '.[dev]'
+python -m pip install '.[dev,simuladores]'
 python -m pytest
 python -m ruff check .
 python -m ruff format --check .
@@ -92,6 +105,7 @@ python -m ruff format --check .
 - [Casos de uso](docs/04-casos-de-uso/), [classes de análise](docs/05-analise.md) e [wireframes](docs/06-interface/)
 - [Arquitetura](docs/07-arquitetura/) e [classes de projeto](docs/08-projeto.md)
 - [Guia de contribuição](CONTRIBUTING.md)
+- [Conferência das entregas](docs/10-conformidade.md)
 
 ## Equipe
 

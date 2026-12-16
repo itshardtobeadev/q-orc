@@ -1,0 +1,89 @@
+@startuml
+title q-orc · C4 nível 4 · Orquestração local
+skinparam shadowing false
+set separator none
+hide empty members
+
+package "Negócio · qorc.business.control" {
+    class ControleJobs {
+        +submeter_job(token, workflow_id)
+        +consultar_job(token, job_id)
+        +listar_jobs(token)
+    }
+    class ConfiguracaoExecucao
+    interface EstrategiaSelecao #DDB98D {
+        +escolher(tarefa, backends)
+    }
+    class PrimeiroCompativel #DDB98D
+    class PreferirBackend #DDB98D
+    interface ObservadorExecucao #83DDD2 {
+        +__call__(evento)
+    }
+    interface BackendExecucao #B2E8FF {
+        +compativel(tarefa): bool
+        +submeter(tarefa): SubmissaoTarefa
+    }
+    class SubmissaoTarefa {
+        +id_externo
+        +aguardar_resultado()
+    }
+}
+
+package "Negócio · qorc.business.model" {
+    class Job #D3D8E3 {
+        +estado: Estado
+        +estados_tarefas
+        +transicionar(estado, resultado, falha): Job
+    }
+    class Estado #D3D8E3 {
+        +transicionar(job, estado, resultado, falha): Job
+    }
+    together {
+        class Pendente #D3D8E3
+        class EmExecucao #D3D8E3
+        class Concluido #D3D8E3
+        class Falhou #D3D8E3
+        class Interrompido #D3D8E3
+    }
+    class TarefaEmExecucao
+    class ResultadoTarefa
+}
+
+package "Negócio · qorc.business.repositorios" {
+    interface RepositorioJobs #C6ECC1
+}
+
+package "Infraestrutura · qorc.infra.simuladores" {
+    class BackendAer #B2E8FF
+    class BackendBraket #B2E8FF
+}
+
+ControleJobs --> ConfiguracaoExecucao : recebe
+ControleJobs ..> EstrategiaSelecao : passa candidatos compatíveis
+ControleJobs ..> ObservadorExecucao : publica progresso
+ControleJobs --> RepositorioJobs : grava e consulta por titular
+ControleJobs ..> Job : inicia e transiciona
+ConfiguracaoExecucao --> BackendExecucao : registra
+PrimeiroCompativel ..|> EstrategiaSelecao
+PreferirBackend ..|> EstrategiaSelecao
+BackendAer ..|> BackendExecucao
+BackendBraket ..|> BackendExecucao
+BackendExecucao ..> SubmissaoTarefa : devolve
+Job --> Estado : delega transições
+Job *-- "0..1" TarefaEmExecucao
+Job *-- "0..*" ResultadoTarefa
+Estado <|-- Pendente
+Estado <|-- EmExecucao
+Estado <|-- Concluido
+Estado <|-- Falhou
+Estado <|-- Interrompido
+
+legend bottom
+| Padrão | Finalidade |
+|<#DDB98D> Strategy | Escolhe um dos backends compatíveis |
+|<#83DDD2> Observer | Notifica funções inscritas sobre o progresso |
+|<#D3D8E3> State | Aplica transições de ciclo de vida e registra resultados |
+|<#B2E8FF> Adapter | Unifica a submissão e a coleta em Aer e Braket |
+|<#C6ECC1> Repository | Grava o progresso e recupera os jobs do titular |
+endlegend
+@enduml

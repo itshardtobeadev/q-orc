@@ -11,6 +11,7 @@ from qorc.business.model.workflow import (
     Workflow,
     WorkflowIndisponivel,
 )
+from qorc.infra.chave_sqlite import validar_verificador
 
 
 class ColecaoWorkflowsSQLite:
@@ -237,24 +238,7 @@ class ColecaoWorkflowsSQLite:
             raise FalhaArmazenamento("falha no armazenamento") from erro
 
     def _validar_verificador(self, conexao, criar=False):
-        linha = conexao.execute(
-            "SELECT valor FROM verificador_workflows WHERE singleton = 1"
-        ).fetchone()
-        if linha is None:
-            possui_workflows = conexao.execute(
-                "SELECT EXISTS (SELECT 1 FROM workflows)"
-            ).fetchone()[0]
-            if possui_workflows:
-                raise FalhaArmazenamento("falha no armazenamento")
-            if criar:
-                cursor = conexao.execute(
-                    "INSERT INTO verificador_workflows(singleton, valor) VALUES (1, ?)",
-                    (self._codificador.criar_verificador(),),
-                )
-                if cursor.rowcount != 1:
-                    raise FalhaArmazenamento("falha no armazenamento")
-            return
-        self._codificador.verificar_chave(linha[0])
+        return validar_verificador(conexao, self._codificador, criar)
 
     def _materializar(self, workflow_id, linha):
         proprietario_id, versao, payload = linha

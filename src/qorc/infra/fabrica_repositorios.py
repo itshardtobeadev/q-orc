@@ -7,6 +7,8 @@ from qorc.business.repositorios import Repositorios
 from qorc.infra.criptografia_workflow import CodificadorWorkflow
 from qorc.infra.eventos_ram import ColecaoEventosRAM
 from qorc.infra.eventos_sqlite import ColecaoEventosSQLite
+from qorc.infra.jobs_ram import ColecaoJobsRAM
+from qorc.infra.jobs_sqlite import ColecaoJobsSQLite
 from qorc.infra.usuarios_ram import ColecaoUsuariosRAM
 from qorc.infra.usuarios_sqlite import ColecaoUsuariosSQLite
 from qorc.infra.workflows_ram import ColecaoWorkflowsRAM
@@ -17,7 +19,7 @@ class FabricaRepositoriosRAM:
     def criar(self) -> Repositorios:
         eventos = ColecaoEventosRAM()
         usuarios = ColecaoUsuariosRAM(eventos)
-        return Repositorios(usuarios, ColecaoWorkflowsRAM(), eventos)
+        return Repositorios(usuarios, ColecaoWorkflowsRAM(), eventos, ColecaoJobsRAM())
 
 
 class FabricaRepositoriosSQLite:
@@ -36,4 +38,5 @@ class FabricaRepositoriosSQLite:
             usuarios,
             ColecaoWorkflowsSQLite(self._caminho, codificador),
             eventos,
+            ColecaoJobsSQLite(self._caminho, codificador),
         )

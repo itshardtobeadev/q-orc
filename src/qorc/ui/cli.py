@@ -10,7 +10,9 @@ from datetime import date
 from getpass import GetPassWarning, getpass
 from pathlib import Path
 
-from qorc.aplicacao import compor_aplicacao
+from qorc.aplicacao import compor_orquestracao
+from qorc.business.control.execucao import ConfiguracaoExecucao
+from qorc.business.control.relatorios import ConfiguracaoRelatorios
 from qorc.business.model.credenciais import LoginInvalido, SenhaInvalida
 from qorc.business.model.erros import (
     CredenciaisInvalidas,
@@ -30,6 +32,7 @@ from qorc.business.model.workflow import (
     WorkflowIndisponivel,
     WorkflowInvalido,
 )
+from qorc.business.repositorios import JobIndisponivel
 from qorc.infra.diagnostico import AdapterLogging
 from qorc.infra.fabrica_repositorios import (
     FabricaRepositoriosRAM,
@@ -53,11 +56,25 @@ def main(argv=None):
             if argumentos.sqlite is not None
             else FabricaRepositoriosRAM()
         )
-        fachada = compor_aplicacao(
-            fabrica,
-            {"html": RelatorioHTML(), "pdf": RelatorioPDF()},
-            diagnostico,
+        backends = ()
+        if argumentos.simuladores:
+            try:
+                import braket.circuits  # noqa: F401
+                import openqasm3.parser  # noqa: F401
+                import qiskit  # noqa: F401
+                import qiskit_aer  # noqa: F401
+
+                from qorc.infra.simuladores import BackendAer, BackendBraket
+
+                backends = (BackendAer(), BackendBraket())
+            except ImportError:
+                print("Simuladores indisponíveis; instale as dependências opcionais.")
+                return 1
+        execucao = ConfiguracaoExecucao(backends=backends)
+        relatorios = ConfiguracaoRelatorios(
+            {"html": RelatorioHTML(), "pdf": RelatorioPDF()}, diagnostico
         )
+        fachada = compor_orquestracao(fabrica, execucao, relatorios)
     except FalhaArmazenamento:
         print("Não foi possível iniciar o armazenamento selecionado.")
         return 1
@@ -74,6 +91,11 @@ def _analisar_argumentos(argv):
     parser = argparse.ArgumentParser(prog="q-orc")
     parser.add_argument("--sqlite", type=Path, metavar="CAMINHO")
     parser.add_argument("--verbose", action="store_true", help="exibe diagnósticos")
+    parser.add_argument(
+        "--simuladores",
+        action="store_true",
+        help="ativa os simuladores locais opcionais",
+    )
     return parser.parse_args(argv)
 
 
@@ -88,7 +110,8 @@ def _executar_menu(fachada):
                 "7. Listar workflows\n8. Consultar workflow\n"
                 "9. Atualizar workflow\n10. Excluir workflow\n"
                 "11. Contar workflows\n12. Gerar relatório de acessos\n"
-                "13. Desfazer atualização de workflow\n0. Sair"
+                "13. Desfazer atualização de workflow\n14. Submeter job\n"
+                "15. Consultar job\n16. Listar jobs\n0. Sair"
             )
             opcao = input("Opção: ").strip()
             try:
@@ -117,6 +140,8 @@ def _executar_menu(fachada):
                     _operar_workflow(fachada, token, opcao)
                 elif opcao == "12":
                     _gerar_relatorio(fachada, token)
+                elif opcao in {"14", "15", "16"}:
+                    _operar_job(fachada, token, opcao)
                 else:
                     print("Opção inválida.")
             except FalhaArmazenamento:
@@ -363,6 +388,52 @@ def _operar_workflow(fachada, token, opcao):
             print(f"Workflow inválido: {erro}.")
         else:
             print("Entrada inválida; operação de workflow não concluída.")
+
+
+def _operar_job(fachada, token, opcao):
+    fachada.exigir_identidade(token)
+    try:
+        if opcao == "14":
+            workflow_id = input("ID do workflow: ")
+            job = fachada.submeter_job(token, workflow_id)
+            print(json.dumps(_job_para_json(job), ensure_ascii=True))
+        elif opcao == "15":
+            job_id = input("ID do job: ")
+            job = fachada.consultar_job(token, job_id)
+            print(json.dumps(_job_para_json(job), ensure_ascii=True))
+        else:
+            jobs = fachada.listar_jobs(token)
+            print(json.dumps([_job_para_json(job) for job in jobs], ensure_ascii=True))
+    except FalhaArmazenamento:
+        raise
+    except (RuntimeError, WorkflowIndisponivel, JobIndisponivel):
+        print("Job indisponível; operação não concluída.")
+
+
+def _job_para_json(job):
+    workflow = getattr(job, "workflow", None)
+    falha = getattr(job, "falha", None)
+    if falha is not None:
+        falha = getattr(falha, "mensagem", str(falha))
+    estado = getattr(job.estado, "nome", job.estado)
+    estado = getattr(estado, "value", estado)
+    return {
+        "id": job.id,
+        "estado": estado,
+        "workflow_versao": getattr(workflow, "versao", None),
+        "estados_tarefas": dict(getattr(job, "estados_tarefas", {})),
+        "resultados": [
+            {
+                "tarefa_id": resultado.tarefa_id,
+                "backend": resultado.backend,
+                "execucao_id": resultado.execucao_id,
+                "shots": resultado.shots,
+                "contagens": dict(resultado.contagens),
+            }
+            for resultado in job.resultados
+        ],
+        "falha": falha,
+    }
 
 
 def _ler_versao():

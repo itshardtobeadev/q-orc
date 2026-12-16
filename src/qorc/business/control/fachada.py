@@ -5,6 +5,7 @@ from threading import Lock
 
 from qorc.business.control.autenticacao import ControleAutenticacao
 from qorc.business.control.comandos import ComandoAplicacao
+from qorc.business.control.jobs import ControleJobs
 from qorc.business.control.relatorios import ControleRelatorios
 from qorc.business.control.usuarios import ControleUsuarios
 from qorc.business.control.workflows import ControleWorkflows
@@ -16,6 +17,7 @@ class ControlesAplicacao:
     usuarios: ControleUsuarios
     workflows: ControleWorkflows
     relatorios: ControleRelatorios | None = None
+    jobs: ControleJobs | None = None
 
 
 class FacadeSingletonController:
@@ -37,6 +39,7 @@ class FacadeSingletonController:
         fachada._controle_usuarios = controles.usuarios
         fachada._controle_workflows = controles.workflows
         fachada._controle_relatorios = controles.relatorios
+        fachada._controle_jobs = controles.jobs
         fachada._ativa = False
         return fachada
 
@@ -131,3 +134,20 @@ class FacadeSingletonController:
         return self._despachar(
             self._controle_relatorios, "gerar_relatorio", token, periodo, formato
         )
+
+    def _controle_de_jobs(self):
+        self._exigir_ativa()
+        if self._controle_jobs is None:
+            raise RuntimeError("jobs não configurados")
+        return self._controle_jobs
+
+    def submeter_job(self, token, workflow_id):
+        return self._despachar(
+            self._controle_de_jobs(), "submeter_job", token, workflow_id
+        )
+
+    def consultar_job(self, token, job_id):
+        return self._despachar(self._controle_de_jobs(), "consultar_job", token, job_id)
+
+    def listar_jobs(self, token):
+        return self._despachar(self._controle_de_jobs(), "listar_jobs", token)

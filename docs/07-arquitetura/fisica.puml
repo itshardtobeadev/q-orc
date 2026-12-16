@@ -1,5 +1,5 @@
 @startuml
-title Implantação local da Sprint 5
+title Implantação local da Sprint 6
 left to right direction
 
 actor "Pessoa" as Pessoa
@@ -12,19 +12,23 @@ node "Computador local" {
         component "Sessões e armazenamento RAM" as Memoria
         component "Biblioteca SQLite e criptografia" as Persistencia
         component "Renderizadores HTML e PDF\n(ReportLab no PDF)" as Relatorios
+        component "Qiskit Aer e Braket Local Simulator\n(bibliotecas opcionais)" as Simuladores
     }
     artifact "Arquivo JSON da definição" as JSON
     artifact "Documento de estatísticas\nHTML ou PDF" as Documento
-    database "Arquivo SQLite\ncontas, eventos, workflows, mementos,\nverificador da chave" as Banco
+    database "Arquivo SQLite\ncontas, eventos, workflows, mementos,\njobs e verificador da chave" as Banco
+    artifact "<banco>.execucao.sqlite3\n(trava entre processos)" as Trava
 }
 
 Pessoa --> Terminal
-Terminal --> App : entrada e saída
-Operador --> Terminal : configura QORC_CHAVE_WORKFLOW
-App --> JSON : lê na criação e atualização
-App --> Memoria : sessões e modo RAM
-App --> Persistencia : modo --sqlite
-Persistencia --> Banco : leitura e escrita local
-App --> Relatorios : solicita os bytes
-App --> Documento : grava a exportação
+Terminal --> App : Entrada e saída
+Operador --> Terminal : Configura QORC_CHAVE_WORKFLOW
+App --> JSON : Lê na criação e atualização
+App --> Memoria : Usa sessões e modo RAM
+App --> Persistencia : Usa modo --sqlite
+Persistencia --> Banco : Lê e grava localmente
+Persistencia --> Trava : Coordena uma execução por banco
+App --> Relatorios : Solicita os bytes
+App --> Documento : Grava a exportação
+App --> Simuladores : Submete tarefas e coleta contagens\nquando iniciado com --simuladores
 @enduml
