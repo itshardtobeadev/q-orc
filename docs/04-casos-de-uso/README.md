@@ -4,7 +4,7 @@
 
 [Diagrama geral em PlantUML](casos-de-uso.puml)
 
-A Sprint 3 cobre o gerenciamento de contas, autenticação e gerenciamento de workflows locais. O operador da instalação pode inicializar o primeiro administrador com o armazenamento vazio. As operações protegidas exigem sessão. Administradores cadastram e listam contas. Administradores e usuários comuns gerenciam os próprios workflows.
+O operador da instalação pode inicializar o primeiro administrador com o armazenamento vazio. As operações protegidas exigem sessão. Administradores cadastram e listam contas e emitem relatórios de acesso. Administradores e usuários comuns gerenciam os próprios workflows.
 
 O diagrama marca as capacidades planejadas em um grupo próprio. A [visão do sistema](../01-visao.md) descreve o escopo dessas capacidades.
 
@@ -21,5 +21,6 @@ O diagrama marca as capacidades planejadas em um grupo próprio. A [visão do si
 | UC07 Consultar workflows | Pessoa com conta | RF10, RF13, NF-SEG-02 | — |
 | UC08 Atualizar workflow | Pessoa com conta | RF11, RF14, NF-SEG-02 | [UC08](UC08-atualizar-workflow.md) |
 | UC09 Excluir workflow | Pessoa com conta | RF12, NF-SEG-02 | — |
+| UC10 Gerar relatório de estatísticas de acesso | Administrador | [RF15](../../openspec/specs/relatorios-de-acesso/spec.md), RF08 | — |
 
 UC07 reúne a listagem, a consulta detalhada e a contagem no escopo da conta autenticada. Os [requisitos e cenários de aceitação](../../openspec/specs/) ficam no OpenSpec.

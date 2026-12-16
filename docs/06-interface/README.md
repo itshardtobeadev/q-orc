@@ -16,11 +16,12 @@ Os wireframes mostram interações no mesmo terminal do comando `q-orc`. Cada op
 9. Atualizar workflow
 10. Excluir workflow
 11. Contar workflows
+12. Gerar relatório de acessos
 0. Sair
 Opção:
 ```
 
-O cadastro e a listagem de contas exigem uma sessão administrativa. As opções de workflow exigem sessão e operam sobre a própria conta. A exclusão pede o identificador seguido da versão esperada.
+O cadastro, a listagem de contas e a geração de relatórios exigem uma sessão administrativa. As opções de workflow exigem sessão e operam sobre a própria conta. A exclusão pede o identificador seguido da versão esperada. A opção 12 pede a data inicial e a data final exclusiva em `AAAA-MM-DD` (UTC), o formato `html` ou `pdf` e um caminho novo para o arquivo. [UC10](../04-casos-de-uso/README.md#índice-e-rastreabilidade)
 
 ## TL01 — Entrar
 

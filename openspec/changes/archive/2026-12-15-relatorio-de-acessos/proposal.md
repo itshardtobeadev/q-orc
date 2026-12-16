@@ -19,7 +19,7 @@ O q-orc já registra o resultado das tentativas de autenticação. Um administra
 
 ## Impact
 
-A mudança afeta a composição da CLI, a leitura dos eventos registrados e a fachada de negócio. O banco mantém seu esquema de contas e eventos. HTML e PDF usam os mesmos dados agregados. [Cronograma da Sprint 4](../../../docs/00-entregas.md) · [Design](design.md)
+A mudança afeta a composição da CLI, a leitura dos eventos registrados e a fachada de negócio. O banco mantém seu esquema de contas e eventos. HTML e PDF usam os mesmos dados agregados. [Cronograma da Sprint 4](../../../../docs/00-entregas.md) · [Design](design.md)
 
 ## Fora do escopo
 

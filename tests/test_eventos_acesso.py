@@ -12,16 +12,21 @@ from qorc.business.model.erros import (
 )
 from qorc.business.model.evento_acesso import AcaoAcesso, EventoAcesso
 from qorc.business.model.usuario import Papel, Usuario
+from qorc.infra.eventos_ram import ColecaoEventosRAM
+from qorc.infra.eventos_sqlite import ColecaoEventosSQLite
 from qorc.infra.usuarios_ram import ColecaoUsuariosRAM
 from qorc.infra.usuarios_sqlite import ColecaoUsuariosSQLite
 
 
 @pytest.fixture(params=["ram", "sqlite"])
-def colecao(request, tmp_path):
+def repositorios_acesso(request, tmp_path):
     if request.param == "ram":
-        colecao = ColecaoUsuariosRAM()
+        eventos = ColecaoEventosRAM()
+        colecao = ColecaoUsuariosRAM(eventos)
     else:
-        colecao = ColecaoUsuariosSQLite(tmp_path / "usuarios.db")
+        caminho = tmp_path / "usuarios.db"
+        eventos = ColecaoEventosSQLite(caminho)
+        colecao = ColecaoUsuariosSQLite(caminho, eventos)
     colecao.inicializar_administrador(
         Usuario(
             "id-usuario-42",
@@ -30,12 +35,16 @@ def colecao(request, tmp_path):
             Papel.ADMIN,
         )
     )
-    return colecao
+    return colecao, eventos
+
+
+def listar_eventos(repositorio):
+    return repositorio.listar_no_periodo(
+        datetime.min.replace(tzinfo=UTC), datetime.max.replace(tzinfo=UTC)
+    )
 
 
 def buscar_eventos(colecao):
-    if isinstance(colecao, ColecaoUsuariosRAM):
-        return tuple(colecao._eventos)
     with sqlite3.connect(colecao._caminho) as conexao:
         return tuple(
             EventoAcesso(
@@ -51,14 +60,15 @@ def buscar_eventos(colecao):
         )
 
 
-def deve_gravar_evento_utc_apos_autenticacao_bem_sucedida(colecao):
+def deve_gravar_evento_utc_apos_autenticacao_bem_sucedida(repositorios_acesso):
+    colecao, repositorio_eventos = repositorios_acesso
     autenticacao = ControleAutenticacao(
         colecao.buscar_por_login, colecao.registrar_evento
     )
 
     token = autenticacao.abrir_sessao("admin", "AdminSegura1!")
 
-    eventos = buscar_eventos(colecao)
+    eventos = listar_eventos(repositorio_eventos)
     assert token
     assert len(eventos) == 1
     assert eventos[0].acao is AcaoAcesso.AUTENTICACAO
@@ -72,7 +82,8 @@ def deve_gravar_evento_utc_apos_autenticacao_bem_sucedida(colecao):
     assert token not in repr(eventos[0])
 
 
-def deve_registrar_rejeicao_com_id_quando_senha_incorreta(colecao):
+def deve_registrar_rejeicao_com_id_quando_senha_incorreta(repositorios_acesso):
+    colecao, repositorio_eventos = repositorios_acesso
     autenticacao = ControleAutenticacao(
         colecao.buscar_por_login, colecao.registrar_evento
     )
@@ -80,13 +91,14 @@ def deve_registrar_rejeicao_com_id_quando_senha_incorreta(colecao):
     with pytest.raises(CredenciaisInvalidas, match="^Login ou senha inválidos$"):
         autenticacao.abrir_sessao("admin", "SenhaErrada2@")
 
-    eventos = buscar_eventos(colecao)
+    eventos = listar_eventos(repositorio_eventos)
     assert len(eventos) == 1
     assert eventos[0].sucesso is False
     assert eventos[0].usuario_id == "id-usuario-42"
 
 
-def deve_registrar_rejeicao_sem_id_para_login_inexistente(colecao):
+def deve_registrar_rejeicao_sem_id_para_login_inexistente(repositorios_acesso):
+    colecao, repositorio_eventos = repositorios_acesso
     autenticacao = ControleAutenticacao(
         colecao.buscar_por_login, colecao.registrar_evento
     )
@@ -94,13 +106,16 @@ def deve_registrar_rejeicao_sem_id_para_login_inexistente(colecao):
     with pytest.raises(CredenciaisInvalidas):
         autenticacao.abrir_sessao("inexistente", "SenhaSegura1!")
 
-    eventos = buscar_eventos(colecao)
+    eventos = listar_eventos(repositorio_eventos)
     assert len(eventos) == 1
     assert eventos[0].sucesso is False
     assert eventos[0].usuario_id is None
 
 
-def deve_registrar_rejeicao_sem_id_para_login_recusado_antes_da_busca(colecao):
+def deve_registrar_rejeicao_sem_id_para_login_recusado_antes_da_busca(
+    repositorios_acesso,
+):
+    colecao, repositorio_eventos = repositorios_acesso
     autenticacao = ControleAutenticacao(
         colecao.buscar_por_login, colecao.registrar_evento
     )
@@ -108,22 +123,25 @@ def deve_registrar_rejeicao_sem_id_para_login_recusado_antes_da_busca(colecao):
     with pytest.raises(CredenciaisInvalidas):
         autenticacao.abrir_sessao("admin2", "SenhaSegura1!")
 
-    eventos = buscar_eventos(colecao)
+    eventos = listar_eventos(repositorio_eventos)
     assert len(eventos) == 1
     assert eventos[0].usuario_id is None
 
 
-def deve_manter_verificacao_de_credenciais_sem_registrar_evento(colecao):
+def deve_manter_verificacao_de_credenciais_sem_registrar_evento(repositorios_acesso):
+    colecao, repositorio_eventos = repositorios_acesso
     autenticacao = ControleAutenticacao(
         colecao.buscar_por_login, colecao.registrar_evento
     )
 
     autenticacao.verificar_credenciais("admin", "AdminSegura1!")
 
-    assert buscar_eventos(colecao) == ()
+    assert listar_eventos(repositorio_eventos) == ()
 
 
-def deve_nao_instalar_sessao_se_evento_nao_puder_ser_gravado(colecao):
+def deve_nao_instalar_sessao_se_evento_nao_puder_ser_gravado(repositorios_acesso):
+    colecao, repositorio_eventos = repositorios_acesso
+
     def falhar(_evento):
         raise FalhaArmazenamento("falha no armazenamento")
 

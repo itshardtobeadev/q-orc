@@ -1,6 +1,20 @@
 """Fachada local para a composição ativa dos controles de negócio."""
 
+from dataclasses import dataclass
 from threading import Lock
+
+from qorc.business.control.autenticacao import ControleAutenticacao
+from qorc.business.control.relatorios import ControleRelatorios
+from qorc.business.control.usuarios import ControleUsuarios
+from qorc.business.control.workflows import ControleWorkflows
+
+
+@dataclass(frozen=True, slots=True)
+class ControlesAplicacao:
+    autenticacao: ControleAutenticacao
+    usuarios: ControleUsuarios
+    workflows: ControleWorkflows
+    relatorios: ControleRelatorios | None = None
 
 
 class FacadeSingletonController:
@@ -11,10 +25,17 @@ class FacadeSingletonController:
 
     @classmethod
     def compor(cls, autenticacao, controle_usuarios, controle_workflows):
+        return cls.compor_controles(
+            ControlesAplicacao(autenticacao, controle_usuarios, controle_workflows)
+        )
+
+    @classmethod
+    def compor_controles(cls, controles: ControlesAplicacao):
         fachada = object.__new__(cls)
-        fachada._autenticacao = autenticacao
-        fachada._controle_usuarios = controle_usuarios
-        fachada._controle_workflows = controle_workflows
+        fachada._autenticacao = controles.autenticacao
+        fachada._controle_usuarios = controles.usuarios
+        fachada._controle_workflows = controles.workflows
+        fachada._controle_relatorios = controles.relatorios
         fachada._ativa = False
         return fachada
 
@@ -87,3 +108,9 @@ class FacadeSingletonController:
     def contar_workflows(self, token):
         self._exigir_ativa()
         return self._controle_workflows.contar_workflows(token)
+
+    def gerar_relatorio(self, token, periodo, formato):
+        self._exigir_ativa()
+        if self._controle_relatorios is None:
+            raise RuntimeError("relatórios não configurados")
+        return self._controle_relatorios.gerar_relatorio(token, periodo, formato)

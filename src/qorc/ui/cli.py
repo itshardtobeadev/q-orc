@@ -2,15 +2,15 @@
 
 import argparse
 import json
+import logging
 import os
+import tempfile
 import warnings
+from datetime import date
 from getpass import GetPassWarning, getpass
 from pathlib import Path
 
-from qorc.business.control.autenticacao import ControleAutenticacao
-from qorc.business.control.fachada import FacadeSingletonController
-from qorc.business.control.usuarios import ControleUsuarios
-from qorc.business.control.workflows import ControleWorkflows
+from qorc.aplicacao import compor_aplicacao
 from qorc.business.model.credenciais import LoginInvalido, SenhaInvalida
 from qorc.business.model.erros import (
     CredenciaisInvalidas,
@@ -29,43 +29,39 @@ from qorc.business.model.workflow import (
     WorkflowIndisponivel,
     WorkflowInvalido,
 )
-from qorc.infra.criptografia_workflow import CodificadorWorkflow
-from qorc.infra.usuarios_ram import ColecaoUsuariosRAM
-from qorc.infra.usuarios_sqlite import ColecaoUsuariosSQLite
-from qorc.infra.workflows_ram import ColecaoWorkflowsRAM
-from qorc.infra.workflows_sqlite import ColecaoWorkflowsSQLite
+from qorc.infra.diagnostico import AdapterLogging
+from qorc.infra.fabrica_repositorios import (
+    FabricaRepositoriosRAM,
+    FabricaRepositoriosSQLite,
+)
+from qorc.infra.formatos_relatorio import RelatorioHTML, RelatorioPDF
 
 
 def main(argv=None):
     argumentos = _analisar_argumentos(argv)
+    diagnostico = None
+    if argumentos.verbose:
+        logger = logging.Logger("qorc.relatorio", level=logging.INFO)
+        logger.addHandler(logging.StreamHandler())
+        diagnostico = AdapterLogging(logger)
     try:
-        colecao_usuarios = (
-            ColecaoUsuariosSQLite(argumentos.sqlite)
-            if argumentos.sqlite is not None
-            else ColecaoUsuariosRAM()
-        )
-        colecao_workflows = (
-            ColecaoWorkflowsRAM()
-            if argumentos.sqlite is None
-            else ColecaoWorkflowsSQLite(
-                argumentos.sqlite,
-                CodificadorWorkflow(os.environ.get("QORC_CHAVE_WORKFLOW")),
+        fabrica = (
+            FabricaRepositoriosSQLite(
+                argumentos.sqlite, os.environ.get("QORC_CHAVE_WORKFLOW")
             )
+            if argumentos.sqlite is not None
+            else FabricaRepositoriosRAM()
+        )
+        fachada = compor_aplicacao(
+            fabrica,
+            {"html": RelatorioHTML(), "pdf": RelatorioPDF()},
+            diagnostico,
         )
     except FalhaArmazenamento:
         print("Não foi possível iniciar o armazenamento selecionado.")
         return 1
 
-    autenticacao = ControleAutenticacao(
-        colecao_usuarios.buscar_por_login, colecao_usuarios.registrar_evento
-    )
-    controle = ControleUsuarios(colecao_usuarios, autenticacao.exigir_administrador)
-    controle_workflows = ControleWorkflows(
-        colecao_workflows, autenticacao.exigir_identidade
-    )
-    with FacadeSingletonController.compor(
-        autenticacao, controle, controle_workflows
-    ) as fachada:
+    with fachada:
         try:
             _executar_menu(fachada)
         except (EOFError, KeyboardInterrupt):
@@ -76,6 +72,7 @@ def main(argv=None):
 def _analisar_argumentos(argv):
     parser = argparse.ArgumentParser(prog="q-orc")
     parser.add_argument("--sqlite", type=Path, metavar="CAMINHO")
+    parser.add_argument("--verbose", action="store_true", help="exibe diagnósticos")
     return parser.parse_args(argv)
 
 
@@ -89,7 +86,7 @@ def _executar_menu(fachada):
                 "5. Encerrar sessão\n6. Criar workflow\n"
                 "7. Listar workflows\n8. Consultar workflow\n"
                 "9. Atualizar workflow\n10. Excluir workflow\n"
-                "11. Contar workflows\n0. Sair"
+                "11. Contar workflows\n12. Gerar relatório de acessos\n0. Sair"
             )
             opcao = input("Opção: ").strip()
             try:
@@ -116,6 +113,8 @@ def _executar_menu(fachada):
                         print("Sessão encerrada.")
                 elif opcao in {"6", "7", "8", "9", "10", "11"}:
                     _operar_workflow(fachada, token, opcao)
+                elif opcao == "12":
+                    _gerar_relatorio(fachada, token)
                 else:
                     print("Opção inválida.")
             except FalhaArmazenamento:
@@ -204,6 +203,51 @@ def _mensagem_entrada_senha(erro):
         print("Entrada de senha sem eco indisponível; operação recusada.")
     else:
         print("Entrada não suportada pelo terminal; operação recusada.")
+
+
+def _gerar_relatorio(fachada, token):
+    fachada.exigir_administrador(token)
+    try:
+        texto_inicio = input("Data inicial (AAAA-MM-DD, UTC): ")
+        texto_fim = input("Data final exclusiva (AAAA-MM-DD, UTC): ")
+        inicio = date.fromisoformat(texto_inicio)
+        fim = date.fromisoformat(texto_fim)
+        if inicio.isoformat() != texto_inicio or fim.isoformat() != texto_fim:
+            raise ValueError
+        if inicio >= fim:
+            raise ValueError
+        formato = input("Formato [html/pdf]: ").strip().lower()
+        if formato not in {"html", "pdf"}:
+            raise ValueError
+        destino = Path(input("Caminho do arquivo: "))
+        from qorc.business.model.relatorio_acesso import PeriodoAcessos
+
+    except (ValueError, TypeError):
+        print("Relatório não gerado; entrada inválida ou destino indisponível.")
+        return
+    conteudo = fachada.gerar_relatorio(token, PeriodoAcessos(inicio, fim), formato)
+    try:
+        _gravar_sem_sobrescrever(destino, conteudo)
+    except OSError:
+        print("Relatório não gerado; entrada inválida ou destino indisponível.")
+    else:
+        print(f"Relatório salvo em {destino}.")
+
+
+def _gravar_sem_sobrescrever(destino, conteudo):
+    temporario = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=destino.parent, prefix=f".{destino.name}.", delete=False
+        ) as arquivo:
+            temporario = Path(arquivo.name)
+            arquivo.write(conteudo)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        os.link(temporario, destino)
+    finally:
+        if temporario is not None:
+            temporario.unlink(missing_ok=True)
 
 
 def _ler_definicao_json(caminho):
