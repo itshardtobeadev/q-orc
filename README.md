@@ -2,7 +2,7 @@
 
 Framework em desenvolvimento para orquestrar programas em computadores quânticos. O serviço previsto oferecerá uma API para submeter trabalhos, escolher recursos compatíveis, acompanhar a execução e recuperar os resultados. Simuladores locais serão usados no desenvolvimento e nos testes dos backends.
 
-A CLI oferece gerenciamento de contas com autenticação e registro de acessos. Administradores podem exportar estatísticas de acesso em HTML e PDF. Cada conta também pode criar, consultar, atualizar, excluir e contar suas próprias definições de workflows quânticos em RAM ou SQLite.
+A CLI oferece gerenciamento de contas com autenticação e registro de acessos. Administradores podem exportar estatísticas de acesso em HTML e PDF. Cada conta pode gerenciar suas próprias definições de workflows quânticos em RAM ou SQLite, inclusive desfazer a última atualização.
 
 Projeto da disciplina de Métodos e Projeto de Software, no Centro de Informática da UFPB.
 
@@ -58,6 +58,8 @@ Entre com uma conta e use **Criar workflow**. Informe o caminho de um arquivo JS
 
 Uma dependência usa o ID de outra tarefa do mesmo workflow. Use **Listar workflows** para obter o ID e a versão corrente. Ao atualizar, informe a versão que consultou e o arquivo com a definição completa. A exclusão também solicita a versão esperada. Use **Contar workflows** para consultar o total da conta.
 
+Para recuperar a definição anterior, use **13. Desfazer atualização de workflow** e informe o ID do seu workflow e a versão corrente. Por exemplo, se você atualizou a versão 1 para a 2, informe `2`. O sistema grava a definição da versão 1 como versão 3, com o mesmo ID e proprietário. O próximo desfazer fica disponível após outra atualização bem-sucedida. [Exemplo em Python](docs/09-guia-python.md#desfazer-a-última-atualização-de-um-workflow)
+
 Para guardar definições em SQLite, configure `QORC_CHAVE_WORKFLOW` com uma chave de 32 bytes em Base64 URL-safe. Gere a chave uma vez, guarde-a em local seguro fora do projeto e reutilize-a ao abrir o mesmo banco. A primeira gravação vincula o banco a essa chave. O cadastro, a leitura e as alterações das definições usam a chave. A contagem e as operações de contas seguem disponíveis sem ela.
 
 ```sh
@@ -67,6 +69,8 @@ q-orc --sqlite usuarios.sqlite3
 ```
 
 Os programas ficam guardados como parte da definição. Sua validação de sintaxe e execução pelos backends pertencem à integração de execução.
+
+No SQLite, a definição anterior também fica cifrada e pode ser restaurada após reabrir o banco com a mesma chave e entrar na conta titular. Para workflows existentes antes desta versão, uma atualização bem-sucedida passa a disponibilizar a restauração. [RF16](openspec/specs/workflows/spec.md#requirement-rf16--desfazer-a-última-atualização-de-workflow)
 
 ## Verificação
 

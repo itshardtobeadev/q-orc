@@ -13,6 +13,7 @@
 | Hash de senha | Valor derivado da senha por um algoritmo de armazenamento de senhas. Permite verificar uma tentativa de autenticação. |
 | Job | Instância submetida de um workflow, com estado e resultados próprios. |
 | Login | Identificador único usado para entrar no sistema. As regras de formato estão no RF02. |
+| Memento de workflow | Estado imutável com a definição anterior à última atualização bem-sucedida. A restauração consome esse estado. |
 | OpenQASM | Linguagem para descrever programas quânticos. As tarefas do q-orc guardam o texto da definição no formato OpenQASM 3.0. |
 | Orquestrador | Componente que coordena o ciclo de vida dos jobs e das tarefas. |
 | Papel | Conjunto de permissões de uma conta. Os papéis iniciais são `ADMIN` e `USER`. |
