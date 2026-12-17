@@ -353,5 +353,9 @@ def main():
     uvicorn.run(
         criar_app(),
         host=os.getenv("QORC_EMULADOR_HOST", "127.0.0.1"),
-        port=int(os.getenv("QORC_EMULADOR_PORTA", "8000")),
+        port=int(os.getenv("QORC_EMULADOR_PORTA", "8766")),
     )
+
+
+if __name__ == "__main__":
+    main()
