@@ -13,13 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AWS_EC2_METADATA_DISABLED: "true"
+      OMP_NUM_THREADS: "2"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Instalar o projeto
-        run: python -m pip install '.[dev,simuladores]'
+        run: python -m pip install '.[dev,http,simuladores,provedores]'
       - name: Verificar estilo
         run: |
           python -m ruff check .
