@@ -1,7 +1,10 @@
 """Contratos e políticas de seleção e notificação da execução."""
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Callable, Protocol
+
+from qorc.business.control.provedores import RegistroProvedores
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +52,18 @@ class ConfiguracaoExecucao:
     backends: tuple[BackendExecucao, ...] = ()
     estrategia: EstrategiaSelecao = PrimeiroCompativel()
     observadores: tuple[ObservadorExecucao, ...] = ()
+    provedores: RegistroProvedores | None = None
+    permitir_fisicos: bool = False
+    intervalo: float = 1.0
+    timeout: float = 900.0
 
     def __post_init__(self):
         object.__setattr__(self, "backends", tuple(self.backends))
         object.__setattr__(self, "observadores", tuple(self.observadores))
+        if type(self.permitir_fisicos) is not bool:
+            raise ValueError("permissão de execução física inválida")
+        if any(
+            not isfinite(valor) or valor <= 0
+            for valor in (self.intervalo, self.timeout)
+        ):
+            raise ValueError("intervalo e timeout devem ser positivos e finitos")

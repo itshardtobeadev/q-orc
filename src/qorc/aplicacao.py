@@ -66,7 +66,11 @@ def compor_orquestracao(
     jobs = (
         ControleJobs(
             jobs_repositorio,
-            AcessoJobs(workflows.consultar_workflow, autenticacao.exigir_identidade),
+            AcessoJobs(
+                workflows.consultar_workflow,
+                autenticacao.exigir_identidade,
+                autenticacao.exigir_administrador,
+            ),
             execucao,
         )
         if jobs_repositorio is not None

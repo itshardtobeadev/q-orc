@@ -54,3 +54,11 @@ class ColecaoJobsRAM:
                 for (owner, _), job in self._jobs.items()
                 if owner == proprietario_id
             )
+
+    def listar_pendentes(self):
+        with self._trava_jobs:
+            return tuple(
+                j
+                for j in self._jobs.values()
+                if j.remoto and j.estado.nome in ("PENDENTE", "EM_EXECUCAO")
+            )
