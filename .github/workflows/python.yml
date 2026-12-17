@@ -42,5 +42,15 @@ jobs:
             docker compose down --volumes
           }
           trap limpar EXIT
-          docker compose up -d --build --wait --wait-timeout 90 api emulador
-          docker compose --profile demo run --rm --no-deps demonstracao
+          docker compose build emulador
+          docker compose up -d --no-build --wait --wait-timeout 90 api emulador
+          if ! docker compose --profile demo run --rm --no-deps demonstracao; then
+            docker compose exec -T emulador python - <<'PY'
+          from braket.circuits import Circuit
+          from braket.devices import LocalSimulator
+          circuito = Circuit().h(0).cnot(0, 1).measure([0, 1])
+          resultado = LocalSimulator(backend="default").run(circuito, shots=32).result()
+          print("Diagnóstico local Braket:", resultado.measurement_counts)
+          PY
+            exit 1
+          fi

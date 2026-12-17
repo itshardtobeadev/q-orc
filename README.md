@@ -97,7 +97,8 @@ export QORC_CHAVE_WORKFLOW="$(python -c 'from secrets import token_urlsafe; prin
 export QORC_ADMIN_LOGIN=admin
 export QORC_ADMIN_SENHA="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(24) + "Aa1!")')"
 export QORC_EMULADOR_DISPOSITIVOS='[{"id":"aer-1","simulador":"aer","qubits":8,"max_shots":1000,"disponivel":true},{"id":"braket-1","simulador":"braket","qubits":8,"max_shots":1000,"disponivel":true}]'
-docker compose up -d --build api emulador
+docker compose build emulador
+docker compose up -d --wait api emulador
 docker compose --profile demo run --rm demonstracao
 ```
 

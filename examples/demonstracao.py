@@ -77,7 +77,8 @@ def main():
         "1": 32
     }
     assert segundo_x["contagens"] == deterministic["contagens"]
-    assert bell["estado"] == "CONCLUIDA" and set(bell["contagens"]) == {"00", "11"}
+    assert bell["estado"] == "CONCLUIDA", bell
+    assert set(bell["contagens"]) == {"00", "11"}, bell
     assert sum(bell["contagens"].values()) == 128
     print("SDK do emulador: X determinístico e Bell concluídos; fila aceita dois jobs")
 
