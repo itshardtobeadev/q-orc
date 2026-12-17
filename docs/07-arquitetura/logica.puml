@@ -1,13 +1,17 @@
 @startuml
-title q-orc · C4 nível 3 · Componentes do processo Python
+title q-orc · C4 nível 3 · Componentes da aplicação q-orc
 skinparam componentStyle rectangle
 skinparam shadowing false
 
-actor "Pessoa no terminal" as Pessoa
+actor "Pessoa com conta" as Pessoa
+rectangle "Aplicação cliente\nClienteQorc" as Cliente #EEEEEE
+rectangle "API do emulador" as Emulador #EEEEEE
+rectangle "IBM Quantum e Amazon Braket" as Nuvem #EEEEEE
 database "Arquivo SQLite\n[Contêiner de dados opcional]" as Banco
 
-rectangle "Aplicação local q-orc · processo Python" {
+rectangle "Aplicação q-orc · processo Python" {
     component "CLI\nqorc.ui" as CLI
+    component "FastAPI\nqorc.ui.http" as API
     component "Composição\nqorc.aplicacao" as Composicao
 
     package "Negócio · contratos e regras" {
@@ -16,9 +20,10 @@ rectangle "Aplicação local q-orc · processo Python" {
         component "Autenticação, usuários\ne workflows" as Controles
         component "Relatórios e agregação\nGeradorRelatorioAcessos [Template Method]" as Relatorios #ACC5FE
         component "Histórico recuperável\nMementoWorkflow [Memento]" as Memento #F8C9E2
-        component "ControleJobs" as Jobs
+        component "ControleJobs e\nControleJobsRemotos" as Jobs
+        component "RegistroProvedores e\nporta ProvedorExecucao [Adapter]" as Provedores #B2E8FF
         component "Ciclo de vida\nJob e objetos de Estado [State]" as Estado #D3D8E3
-        component "Escolha do backend\nEstrategiaSelecao [Strategy]" as Strategy #DDB98D
+        component "Escolha do candidato\nEstrategiaSelecao [Strategy]" as Strategy #DDB98D
         component "Assinatura de progresso\nObservadorExecucao [Observer]" as Observer #83DDD2
         component "Porta BackendExecucao [Adapter]" as Backend #B2E8FF
         component "Porta DiagnosticoRelatorios [Adapter]" as Diagnostico #B2E8FF
@@ -31,6 +36,8 @@ rectangle "Aplicação local q-orc · processo Python" {
         component "CodificadorWorkflow\nAES-256-GCM" as Cifra
         component "RelatorioHTML e RelatorioPDF\n[Template Method]" as Formatos #ACC5FE
         component "AdapterLogging\n[Adapter]" as Logging #B2E8FF
+        component "ProvedorEmulado e ClienteEmulador\n[Adapter]" as AdapterEmulador #B2E8FF
+        component "ProvedorIBM e ProvedorBraket\n[Adapter]" as AdapterNuvem #B2E8FF
         component "BackendAer e BackendBraket\n[Adapter]" as Simuladores #B2E8FF
     }
 }
@@ -40,7 +47,10 @@ note top of Fachada #FFD4A8
     Uma composição ativa por processo.
 end note
 
-Pessoa --> CLI : Interage
+Pessoa --> CLI : Usa modo local
+Pessoa --> Cliente : Usa modo remoto
+Cliente --> API : HTTP
+API --> Fachada : Traduz requisições
 CLI --> Composicao : Informa a configuração
 CLI --> Fachada : Chama operações
 Composicao ..> Fachada : Compõe
@@ -59,7 +69,8 @@ Jobs --> Estado : Aplica transições
 Jobs --> Repositorios : Persiste e recupera jobs
 Jobs --> Strategy : Passa opções compatíveis
 Jobs --> Observer : Publica eventos
-Jobs --> Backend : Submete tarefa
+Jobs --> Backend : Submete em modo local
+Jobs --> Provedores : Descobre, submete e consulta
 Fabricas --> Colecoes : Cria uma família
 Colecoes ..> Repositorios : Implementa
 Colecoes --> Cifra : Autentica conteúdo cifrado
@@ -67,4 +78,8 @@ Colecoes --> Banco : Lê e grava no modo SQLite
 Formatos ..> Relatorios : Implementa renderizar
 Logging ..> Diagnostico : Implementa
 Simuladores ..> Backend : Implementam
+AdapterEmulador ..> Provedores : Implementa
+AdapterNuvem ..> Provedores : Implementam
+AdapterEmulador --> Emulador : HTTP
+AdapterNuvem --> Nuvem : SDKs oficiais
 @enduml

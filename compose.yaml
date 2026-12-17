@@ -1,0 +1,68 @@
+services:
+  emulador:
+    image: q-orc-demonstracao:local
+    build: .
+    command: ["q-orc-emulador"]
+    environment:
+      QORC_EMULADOR_HOST: 0.0.0.0
+      QORC_EMULADOR_PORTA: "8001"
+      QORC_EMULADOR_BANCO: /data/emulador.sqlite3
+      QORC_EMULADOR_TOKEN: ${QORC_EMULADOR_TOKEN:?set QORC_EMULADOR_TOKEN}
+      QORC_EMULADOR_DISPOSITIVOS: ${QORC_EMULADOR_DISPOSITIVOS:?configure a frota JSON}
+      QORC_EMULADOR_WORKERS: ${QORC_EMULADOR_WORKERS:-2}
+    volumes:
+      - emulador-data:/data
+    ports:
+      - "127.0.0.1:${QORC_EMULADOR_PUBLIC_PORT:-8766}:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    image: q-orc-demonstracao:local
+    command: ["q-orc-api"]
+    environment:
+      QORC_HOST: 0.0.0.0
+      QORC_PORTA: "8000"
+      QORC_SQLITE: /data/qorc.sqlite3
+      QORC_CHAVE_WORKFLOW: ${QORC_CHAVE_WORKFLOW:?set QORC_CHAVE_WORKFLOW}
+      QORC_ADMIN_LOGIN: ${QORC_ADMIN_LOGIN:?set QORC_ADMIN_LOGIN}
+      QORC_ADMIN_SENHA: ${QORC_ADMIN_SENHA:?set QORC_ADMIN_SENHA}
+      QORC_EMULADOR_URL: http://emulador:8001
+      QORC_EMULADOR_TOKEN: ${QORC_EMULADOR_TOKEN:?set QORC_EMULADOR_TOKEN}
+    volumes:
+      - api-data:/data
+    ports:
+      - "127.0.0.1:${QORC_API_PUBLIC_PORT:-8765}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=2)"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    depends_on:
+      emulador:
+        condition: service_healthy
+    restart: unless-stopped
+
+  demonstracao:
+    image: q-orc-demonstracao:local
+    profiles: ["demo"]
+    command: ["python", "-m", "examples.demonstracao"]
+    environment:
+      QORC_API_URL: http://api:8000
+      QORC_ADMIN_LOGIN: ${QORC_ADMIN_LOGIN:?set QORC_ADMIN_LOGIN}
+      QORC_ADMIN_SENHA: ${QORC_ADMIN_SENHA:?set QORC_ADMIN_SENHA}
+      QORC_EMULADOR_URL: http://emulador:8001
+      QORC_EMULADOR_TOKEN: ${QORC_EMULADOR_TOKEN:?set QORC_EMULADOR_TOKEN}
+    depends_on:
+      api:
+        condition: service_healthy
+      emulador:
+        condition: service_healthy
+
+volumes:
+  api-data:
+  emulador-data:

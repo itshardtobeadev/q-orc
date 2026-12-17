@@ -16,3 +16,7 @@
 ## Exigências e escolhas do projeto
 
 O cronograma exige as regras de senha, os dois modos de armazenamento e o tratamento das falhas de persistência. A distinção entre papéis `ADMIN` e `USER`, a normalização de login, a autenticação de sessão, o uso de SQLite e o armazenamento protegido com Argon2id são escolhas do q-orc para atender ao domínio. Os detalhes observados dos simuladores orientam a visão do produto e ficam fora das specs de gerenciamento de usuários.
+
+## Ampliação da análise documental
+
+Em 17/12/2026 (UTC), a consulta técnica ampliou as fontes para incluir trabalhos e SDKs de execução remota. Ela fundamentou a identificação composta dos dispositivos, a separação entre submissão e consulta por ID e as decisões para lidar com confirmações incertas. A ampliação integra a análise documental e preserva o registro da prototipação anterior. [Referências da orquestração remota](referencias-orquestracao-remota.md)
