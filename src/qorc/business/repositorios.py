@@ -52,6 +52,10 @@ class ConflitoRevisaoJob(ValueError):
     """A revisão corrente diverge da revisão esperada."""
 
 
+class ConflitoIdempotenciaJob(ValueError):
+    """A chave idempotente foi reutilizada para outro payload."""
+
+
 class RepositorioJobs(Protocol):
     def adicionar(self, job: Job) -> None: ...
     def salvar(self, job: Job) -> Job: ...
