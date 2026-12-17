@@ -27,3 +27,20 @@ jobs:
           python -m ruff format --check .
       - name: Executar testes
         run: python -m pytest
+      - name: Executar a demonstração em Compose
+        run: |
+          export QORC_ADMIN_LOGIN=admin
+          export QORC_ADMIN_SENHA="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(24) + "Aa1!")')"
+          export QORC_CHAVE_WORKFLOW="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')"
+          export QORC_EMULADOR_TOKEN="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')"
+          echo "::add-mask::$QORC_ADMIN_SENHA"
+          echo "::add-mask::$QORC_CHAVE_WORKFLOW"
+          echo "::add-mask::$QORC_EMULADOR_TOKEN"
+          export QORC_EMULADOR_DISPOSITIVOS='[{"id":"aer-1","simulador":"aer","qubits":8,"max_shots":1000,"disponivel":true},{"id":"braket-1","simulador":"braket","qubits":8,"max_shots":1000,"disponivel":true},{"id":"offline","simulador":"aer","qubits":4,"max_shots":1000,"disponivel":false}]'
+          limpar() {
+            docker compose logs --no-color
+            docker compose down --volumes
+          }
+          trap limpar EXIT
+          docker compose up -d --build --wait --wait-timeout 90 api emulador
+          docker compose --profile demo run --rm --no-deps demonstracao
