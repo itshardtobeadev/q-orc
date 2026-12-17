@@ -1,6 +1,6 @@
 # q-orc
 
-Framework Python para orquestrar programas quânticos. A CLI e a interface Python permitem submeter workflows, executar tarefas em simuladores locais e recuperar estados e contagens de medição.
+Framework Python para orquestrar programas quânticos. A CLI preserva a execução local. A API HTTP e a interface Python também submetem workflows assíncronos a dispositivos de provedores registrados e recuperam estados e contagens.
 
 A CLI oferece gerenciamento de contas com autenticação e registro de acessos. Administradores podem exportar estatísticas de acesso em HTML e PDF. Cada conta gerencia seus próprios workflows, pode desfazer a última atualização e consulta os próprios jobs.
 
@@ -85,12 +85,44 @@ Entre na conta e crie um workflow, por exemplo com o `bell.json` acima. Use **14
 
 A CLI usa o primeiro backend compatível na ordem Aer, Braket. Se nenhum backend puder executar uma tarefa, a submissão registra e devolve o job com estado `FALHOU`. Um job preserva a versão que recebeu, inclusive se o workflow for editado ou excluído depois. No SQLite, a definição submetida e os resultados ficam cifrados e autenticados com a chave da instalação. Uma consulta ou listagem após reiniciar pode registrar uma execução anterior como `INTERROMPIDO`. [Subconjunto OpenQASM, exemplo e extensões em Python](docs/09-guia-python.md#executar-um-workflow-com-aer-e-braket)
 
+## Orquestração pela rede
+
+O Compose inicia o servidor Q-ORC e o emulador como processos independentes. O cliente pode usar o Q-ORC para orquestrar um workflow ou usar o SDK do emulador diretamente para executar um programa. O emulador usa Aer e Braket Local Simulator para os dispositivos virtuais.
+
+Com Docker Compose e Python 3.12 ou posterior, gere credenciais de demonstração para a sessão:
+
+```sh
+export QORC_EMULADOR_TOKEN="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')"
+export QORC_CHAVE_WORKFLOW="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(32))')"
+export QORC_ADMIN_LOGIN=admin
+export QORC_ADMIN_SENHA="$(python -c 'from secrets import token_urlsafe; print(token_urlsafe(24) + "Aa1!")')"
+export QORC_EMULADOR_DISPOSITIVOS='[{"id":"aer-1","simulador":"aer","qubits":8,"max_shots":1000,"disponivel":true},{"id":"braket-1","simulador":"braket","qubits":8,"max_shots":1000,"disponivel":true}]'
+docker compose up -d --build api emulador
+docker compose --profile demo run --rm demonstracao
+```
+
+A API fica em `http://127.0.0.1:8765/docs`. O emulador fica em `http://127.0.0.1:8766/docs`. O exemplo inicia um dispositivo Aer e um Braket. Para trocar a frota, defina `QORC_EMULADOR_DISPOSITIVOS` como uma lista JSON de objetos com `id`, `simulador` (`aer` ou `braket`), `qubits`, `max_shots` e `disponivel`. O pool é controlado por `QORC_EMULADOR_WORKERS`.
+
+Para encerrar, use `docker compose down`. Reutilize a chave do Q-ORC e as credenciais da conta administrativa ao reabrir o banco. Os volumes preservam os jobs do Q-ORC e as execuções do emulador. [Demonstração](examples/demonstracao.py) · [Guia Python](docs/09-guia-python.md)
+
+### Executar sem Docker
+
+Instale `python -m pip install '.[http,simuladores]'` e configure as cinco variáveis do exemplo acima. Use as mesmas variáveis para os dois serviços e o cliente. Aponte `QORC_SQLITE` e `QORC_EMULADOR_BANCO` para arquivos distintos em um diretório gravável fora do repositório.
+
+Em terminais separados, execute `q-orc-emulador` e `q-orc-api`. Configure `QORC_EMULADOR_URL=http://127.0.0.1:8766` no terminal da API e no do cliente. No checkout, rode `python -m examples.demonstracao`. O cliente usa `http://127.0.0.1:8765` como endereço padrão do Q-ORC.
+
+### Usar outro provedor
+
+Instale `python -m pip install '.[http,provedores]'` para usar os SDKs oficiais. Configure a autenticação no cliente oficial da IBM ou na cadeia de credenciais da AWS. Use `QORC_HABILITAR_IBM=1` para descobrir os dispositivos IBM disponíveis na conta. Para o Braket, configure `QORC_BRAKET_DISPOSITIVOS` como um objeto JSON de aliases para ARNs de dispositivos físicos.
+
+A submissão em hardware depende também de `QORC_PERMITIR_FISICOS=1`. Configure essa opção somente em uma instalação autorizada a executar tarefas potencialmente cobradas. Durante a verificação local, os adaptadores oficiais são exercitados no limite dos SDKs sem submissão física. O serviço usa `QORC_INTERVALO_POLL` e `QORC_TIMEOUT_EXECUCAO` para ajustar o acompanhamento em segundos. [Contrato e configuração](docs/07-arquitetura/adr/0011-isolar-provedores-e-fronteiras-http.md)
+
 ## Verificação
 
 Para executar as verificações de Python:
 
 ```sh
-python -m pip install '.[dev,simuladores]'
+python -m pip install '.[dev,http,simuladores,provedores]'
 python -m pytest
 python -m ruff check .
 python -m ruff format --check .

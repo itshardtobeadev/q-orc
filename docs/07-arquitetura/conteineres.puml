@@ -5,11 +5,23 @@ skinparam shadowing false
 skinparam rectangleBorderColor #344054
 skinparam databaseBorderColor #344054
 
-actor "Pessoa com conta\n[Pessoa]" as Pessoa
+actor "Pessoa com conta" as Pessoa
+rectangle "Aplicação cliente\n[Sistema externo]\nClienteQorc" as Cliente #EEEEEE
 rectangle "q-orc · sistema de software" {
-    rectangle "Aplicação local\n[Contêiner · processo Python]\nCLI, fachada, negócio, backends locais opcionais\ne armazenamento em RAM quando selecionado" as App #DFE9F7
-    database "Armazenamento persistente opcional\n[Contêiner de dados · arquivo SQLite]\nContas, eventos, workflows, mementos e jobs" as Banco #DFE9F7
+    rectangle "Aplicação q-orc\n[Contêiner · processo Python]\nFastAPI em modo serviço ou CLI em modo local,\nfachada, negócio e adaptadores" as App #DFE9F7
+    database "Armazenamento do q-orc\n[Contêiner de dados · arquivo SQLite]\nContas, eventos, workflows, mementos e jobs" as Banco #DFE9F7
 }
-Pessoa --> App : Interage pelo terminal
-App --> Banco : Lê e grava localmente\nquando iniciado com --sqlite
+rectangle "qorc_emulador · sistema de software" {
+    rectangle "Emulador HTTP\n[Contêiner · processo Python]\nFastAPI, fila, pool compartilhado e simuladores" as Emulador #DFE9F7
+    database "Armazenamento do emulador\n[Contêiner de dados · arquivo SQLite]\nDispositivos, execuções e resultados" as BancoEmulador #DFE9F7
+}
+rectangle "IBM Quantum e Amazon Braket\n[Sistemas externos opcionais]" as Nuvem #EEEEEE
+
+Pessoa --> App : Terminal, em modo local
+Pessoa --> Cliente : Executa operações remotas
+Cliente --> App : API HTTP com token de sessão
+App --> Banco : Lê e grava no modo SQLite
+App --> Emulador : API HTTP com token de serviço
+Emulador --> BancoEmulador : Registra frota e execuções
+App --> Nuvem : SDKs oficiais, se habilitados
 @enduml

@@ -6,7 +6,7 @@ actor "Pessoa com conta" as Pessoa
 actor "Administrador" as Administrador
 actor "Usuário comum" as Usuario
 actor "Operador da instalação" as Operador
-actor "Provedor remoto de execução\n(planejado)" as Provedor
+actor "Provedor remoto de execução" as Provedor
 
 Pessoa <|-- Administrador
 Pessoa <|-- Usuario
@@ -32,16 +32,11 @@ rectangle "q-orc" {
         usecase "UC10 Gerar relatório de\nestatísticas de acesso" as UC10
     }
 
-    package "Jobs locais" {
+    package "Orquestração de jobs" {
         usecase "UC12 Submeter job" as UC12
         usecase "UC13 Consultar estado e\nresultados do job" as UC13
         usecase "UC14 Listar jobs" as UC14
-    }
-
-    package "Capacidades planejadas" #LightGray {
-        usecase "Gerenciar recursos de execução" as Recursos
-        usecase "Consultar recursos de execução" as ConsultarRecursos
-        usecase "Executar job em recurso remoto" as Remoto
+        usecase "UC15 Consultar catálogo\nde dispositivos" as UC15
     }
 }
 
@@ -61,8 +56,8 @@ Pessoa --> UC13
 Pessoa --> UC14
 
 Administrador --> UC10
-Administrador --> Recursos
-Pessoa --> ConsultarRecursos
-Pessoa --> Remoto
-Remoto -- Provedor
+Pessoa --> UC15
+UC12 -- Provedor
+UC13 -- Provedor
+UC15 -- Provedor
 @enduml

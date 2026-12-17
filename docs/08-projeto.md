@@ -4,12 +4,14 @@
 
 | Pacote | Responsabilidade |
 |---|---|
-| `qorc.ui` | Menu, leitura de entradas e JSON, exportação dos documentos e retenção do token em memória. |
+| `qorc.ui` | CLI para entradas e arquivos locais e API FastAPI para adaptação dos contratos HTTP à fachada. |
+| `qorc.cliente` | SDK Python `ClienteQorc` para as operações remotas da aplicação. |
 | `qorc.aplicacao` | Composição da fachada e dos controles a partir da fábrica de repositórios e das configurações de relatórios e execução. |
 | `qorc.business.control` | Fachada, despacho de comandos, autenticação, sessões, contas, workflows, relatórios e orquestração de jobs. |
 | `qorc.business.model` | Contas, identidades, eventos de autenticação, definições e mementos de workflows, resumos de acesso, jobs e seu ciclo de vida. |
 | `qorc.business.repositorios` | Contratos para persistência de usuários, eventos, workflows e jobs e para criação da família de repositórios. |
-| `qorc.infra` | Fábricas e coleções RAM e SQLite, criptografia autenticada, renderizadores HTML/PDF e adaptadores de logging, Aer e Braket. |
+| `qorc.infra` | Fábricas e coleções RAM e SQLite, criptografia autenticada, renderizadores HTML/PDF, logging, simuladores locais e adaptadores de provedores emulado, IBM e Braket. |
+| `qorc_emulador` | Serviço HTTP e SDK independentes para catálogo, submissão e consulta da frota simulada. |
 
 Os testes ficam em `tests/`. A CLI seleciona a fábrica na inicialização e usa a fachada para chamar o negócio. [Arquitetura](07-arquitetura/)
 
@@ -25,12 +27,12 @@ O diagrama C4 de código mostra a fachada, os controles, os modelos, as exceçõ
 | Singleton | Laranja `#FFD4A8` | `FacadeSingletonController` | Restringe a fachada a uma composição ativa por processo, delimitada pelo gerenciador de contexto. |
 | Repository | Verde `#C6ECC1` | `RepositorioUsuarios`, `RepositorioEventosAcesso`, `RepositorioWorkflows`, `RepositorioJobs` e as respectivas coleções RAM e SQLite | Define as operações de persistência que o negócio usa para os quatro tipos de registro. |
 | Abstract Factory | Amarelo `#FFF0AF` | `FabricaRepositorios`, `FabricaRepositoriosRAM`, `FabricaRepositoriosSQLite`, `Repositorios` | Cria a família de repositórios escolhida na composição. |
-| Adapter | Azul-ciano `#B2E8FF` | `DiagnosticoRelatorios`, `AdapterLogging`, `logging.Logger`; `BackendExecucao`, `BackendAer`, `BackendBraket`, `AerSimulator`, `LocalSimulator` | Traduz o diagnóstico em uma chamada ao logger e unifica a submissão e a coleta nos dois simuladores. |
+| Adapter | Azul-ciano `#B2E8FF` | `DiagnosticoRelatorios`, `AdapterLogging`, `logging.Logger`, `BackendExecucao`, `BackendAer`, `BackendBraket`, `ProvedorExecucao`, `ProvedorEmulado`, `ProvedorIBM`, `ProvedorBraket` | Traduz diagnósticos, chamadas locais a Aer/Braket e operações de execução em serviços com SDKs distintos. |
 | Template Method | Azul `#ACC5FE` | `GeradorRelatorioAcessos`, `RelatorioHTML`, `RelatorioPDF` | Agrega eventos em `gerar` e delega a representação do resumo ao método `renderizar`. |
-| Command | Roxo `#DDD6FE` | `FacadeSingletonController`, `ComandoAplicacao`, `ControleAutenticacao`, `ControleUsuarios`, `ControleWorkflows`, `ControleRelatorios`, `ControleJobs` | Encapsula o método do controle e seus argumentos. A fachada despacha o comando de forma síncrona. |
+| Command | Roxo `#DDD6FE` | `FacadeSingletonController`, `ComandoAplicacao`, `ControleAutenticacao`, `ControleUsuarios`, `ControleWorkflows`, `ControleRelatorios`, `ControleJobs` | Encapsula o método do controle e seus argumentos. A fachada invoca o comando. No modo remoto, o controle registra a submissão e o worker executa o job em segundo plano. |
 | Memento | Rosa `#F8C9E2` | `Workflow`, `MementoWorkflow`, `ColecaoWorkflowsRAM`, `ColecaoWorkflowsSQLite` | Guarda a definição anterior à última atualização bem-sucedida e consome esse estado ao restaurá-la como uma nova versão. |
-| Strategy | Marrom-claro `#DDB98D` | `ControleJobs`, `EstrategiaSelecao`, `PrimeiroCompativel`, `PreferirBackend` | Permite trocar a política que escolhe um backend entre os compatíveis filtrados pelo motor. |
-| Observer | Turquesa `#83DDD2` | `ControleJobs`, `ConfiguracaoExecucao`, `ObservadorExecucao` e as funções inscritas na composição | Notifica as funções inscritas sobre o progresso do job. |
+| Strategy | Marrom-claro `#DDB98D` | `ControleJobs`, `ControleJobsRemotos`, `EstrategiaSelecao`, `PrimeiroCompativel`, `PreferirBackend` | Permite trocar a política de escolha entre os candidatos compatíveis filtrados pelo motor. |
+| Observer | Turquesa `#83DDD2` | `ControleJobs`, `ControleJobsRemotos`, `ConfiguracaoExecucao`, `ObservadorExecucao` e as funções inscritas na composição | Notifica as funções inscritas sobre o progresso do job. |
 | State | Cinza `#D3D8E3` | `Job`, `Estado`, `Pendente`, `EmExecucao`, `Concluido`, `Falhou`, `Interrompido` | Encapsula as transições e o registro de progresso válidos para cada estado do ciclo de vida. |
 
 ## 4. Fachada, sessão e autorização
@@ -59,10 +61,15 @@ A coleção RAM protege a leitura da versão e a mutação com o mesmo lock. A c
 
 `Job` começa em `PENDENTE` e passa a `EM_EXECUCAO`. Durante a execução, os resultados concluídos são acrescentados preservando o estado corrente. Ao final, o job fica `CONCLUIDO`, `FALHOU` ou `INTERROMPIDO`. A falha de uma tarefa encerra a execução, preservando resultados já gravados. A consulta e a listagem usam o ID da conta autenticada. [ADR-0010](07-arquitetura/adr/0010-orquestrar-jobs-locais.md) · [Guia Python](09-guia-python.md#executar-um-workflow-com-aer-e-braket)
 
+### Execução remota
+
+`ConfiguracaoExecucao.provedores` seleciona a execução assíncrona. O registro reúne provedores que enumeram dispositivos e entregam um identificador por submissão. O controle filtra disponibilidade, compatibilidade e a política para recursos físicos antes de consultar a Strategy. `ControleJobsRemotos` persiste o job, o alvo escolhido e o ID externo assim que disponível. A consulta da execução devolve estado e contagens normalizadas, que o controle registra em `ResultadoTarefa`. O nome composto do dispositivo ocupa o campo `backend` do progresso e dos resultados remotos. A API consulta os dados pelo identificador do job e autentica o titular. [Provedores](07-arquitetura/adr/0011-isolar-provedores-e-fronteiras-http.md) · [Recuperação](07-arquitetura/adr/0012-retomar-jobs-remotos.md)
+
 ## Dependências
 
 - `argon2-cffi` 25.1.0 verifica senhas, calcula hashes Argon2id e gera o salt individual de cada senha.
 - `cryptography` 51.0.1 cifra e autentica as definições em SQLite com AES-256-GCM.
 - `reportlab` 5.1.3 gera documentos PDF.
 - `pypdf` 7.4.0, `pytest` 9.2.0 e `ruff` 0.17.7 são usados nas verificações de desenvolvimento.
+- A implantação HTTP usa FastAPI e Uvicorn. O SDK da aplicação usa HTTPX. As integrações de nuvem usam Qiskit IBM Runtime e Amazon Braket SDK.
 - O extra `simuladores` instala o parser OpenQASM 3, Qiskit/Aer e Amazon Braket SDK/Default Simulator para a execução local. [Versões declaradas](../pyproject.toml)

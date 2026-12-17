@@ -10,6 +10,17 @@ package ui {
     }
 }
 
+package "Fronteira HTTP e SDKs" {
+    class "qorc.ui.http" as API <<module>> {
+        +criar_app(fachada, cadastro_inicial)
+    }
+    class ClienteQorc
+    class ClienteEmulador #B2E8FF
+    class "qorc_emulador.servico" as ServicoEmulador <<module>> {
+        +criar_app(dispositivos, token, banco, workers)
+    }
+}
+
 package aplicacao {
     class "qorc.aplicacao" as Aplicacao <<module>> {
         +compor_aplicacao(fabrica, geradores, diagnostico)
@@ -44,7 +55,8 @@ package business {
         +excluir_workflow(token, workflow_id, versao_esperada)
         +contar_workflows(token): int
         +gerar_relatorio(token, periodo, formato): bytes
-        +submeter_job(token, workflow_id): Job
+        +submeter_job(token, workflow_id, chave): Job
+        +listar_dispositivos(token)
         +consultar_job(token, job_id): Job
         +listar_jobs(token)
         -_despachar(receptor, operacao, argumentos)
@@ -237,9 +249,50 @@ package business {
     class FormatoRelatorioInvalido <<exception>>
 
     class ControleJobs {
-        +submeter_job(token, workflow_id): Job
+        +submeter_job(token, workflow_id, chave): Job
+        +listar_dispositivos(token)
         +consultar_job(token, job_id): Job
         +listar_jobs(token)
+    }
+
+    class ControleJobsRemotos {
+        +iniciar()
+        +parar()
+        +submeter_job(token, workflow_id, chave): Job
+        +processar_pendentes()
+    }
+
+    class RegistroProvedores {
+        +registrar(provedor)
+        +obter(identificador): ProvedorExecucao
+        +descobrir(): Dispositivo[]
+    }
+
+    interface ProvedorExecucao #B2E8FF {
+        +id
+        +idempotente
+        +listar_dispositivos(): Dispositivo[]
+        +compativel(dispositivo, tarefa): bool
+        +submeter(dispositivo, tarefa, chave): str
+        +consultar(execucao_id): ExecucaoRemota
+    }
+
+    class Dispositivo <<imutável>> {
+        +id
+        +provedor_id
+        +nome
+        +tipo
+        +qubits
+        +min_shots
+        +max_shots
+        +disponivel
+        +pendentes
+        +portas
+    }
+
+    class ExecucaoRemota <<imutável>> {
+        +estado
+        +contagens
     }
 
     class AcessoJobs <<imutável>> {
@@ -249,20 +302,22 @@ package business {
 
     class ConfiguracaoExecucao <<imutável>> #83DDD2 {
         +backends
+        +provedores
+        +permitir_fisicos
         +estrategia
         +observadores
     }
 
     interface EstrategiaSelecao #DDB98D {
-        +escolher(tarefa, backends)
+        +escolher(tarefa, candidatos)
     }
 
     class PrimeiroCompativel #DDB98D {
-        +escolher(tarefa, backends)
+        +escolher(tarefa, candidatos)
     }
 
     class PreferirBackend #DDB98D {
-        +escolher(tarefa, backends)
+        +escolher(tarefa, candidatos)
     }
 
     interface ObservadorExecucao #83DDD2 {
@@ -287,6 +342,7 @@ package business {
         +buscar(proprietario_id, job_id): Job
         +listar(proprietario_id)
         +guardar_execucao(aguardar)
+        +listar_pendentes()
     }
 
     class Job <<imutável>> #D3D8E3 {
@@ -299,6 +355,9 @@ package business {
         +atualizado_em
         +revisao
         +tarefa_ativa: TarefaEmExecucao
+        +chave_idempotencia
+        +fingerprint
+        +remoto
         +proprietario_id
         +estados_tarefas
         +atualizar_tarefa(tarefa_ativa): Job
@@ -415,6 +474,7 @@ package infra {
         +buscar(proprietario_id, job_id): Job
         +listar(proprietario_id)
         +guardar_execucao(aguardar)
+        +listar_pendentes()
     }
 
     class ColecaoJobsSQLite #C6ECC1 {
@@ -423,7 +483,12 @@ package infra {
         +buscar(proprietario_id, job_id): Job
         +listar(proprietario_id)
         +guardar_execucao(aguardar)
+        +listar_pendentes()
     }
+
+    class ProvedorEmulado #B2E8FF
+    class ProvedorIBM #B2E8FF
+    class ProvedorBraket #B2E8FF
 
     class BackendAer #B2E8FF {
         +nome = "aer"
@@ -447,6 +512,12 @@ note top of FacadeSingletonController #FFD4A8
     Uma composição ativa por processo.
 end note
 
+ClienteQorc --> API : chama por HTTP
+API ..> FacadeSingletonController : despacha operações
+ProvedorEmulado --> ClienteEmulador : usa SDK
+ClienteEmulador --> ServicoEmulador : chama por HTTP
+ServicoEmulador ..> BackendAer : usa
+ServicoEmulador ..> BackendBraket : usa
 CLI ..> Aplicacao : configura
 CLI ..> FacadeSingletonController : chama
 CLI ..> FabricaRepositoriosRAM : seleciona
@@ -561,6 +632,20 @@ Aplicacao ..> ConfiguracaoExecucao : recebe integração
 ComandoAplicacao ..> ControleJobs : executa operação
 ControlesAplicacao --> ControleJobs
 ControleJobs --> AcessoJobs : consulta sessão e definição
+ControleJobs --> ControleJobsRemotos : delega no modo remoto
+ControleJobsRemotos --> AcessoJobs : autoriza e captura workflow
+ControleJobsRemotos --> RepositorioJobs : grava e retoma o progresso
+ControleJobsRemotos ..> EstrategiaSelecao : seleciona dispositivo
+ControleJobsRemotos ..> ObservadorExecucao : notifica progresso
+ControleJobsRemotos ..> Job : aplica transições
+ControleJobsRemotos --> RegistroProvedores : resolve provedores
+ControleJobsRemotos ..> ProvedorExecucao : submete e consulta por ID
+RegistroProvedores o-- ProvedorExecucao
+ProvedorExecucao ..> Dispositivo : lista e valida
+ProvedorExecucao ..> ExecucaoRemota : consulta
+ProvedorEmulado ..|> ProvedorExecucao
+ProvedorIBM ..|> ProvedorExecucao
+ProvedorBraket ..|> ProvedorExecucao
 AcessoJobs ..> ControleAutenticacao : exige identidade
 AcessoJobs ..> ControleWorkflows : consulta workflow
 ControleJobs --> RepositorioJobs : grava revisões
@@ -568,7 +653,8 @@ ControleJobs --> ConfiguracaoExecucao
 ControleJobs ..> EstrategiaSelecao : passa backends compatíveis
 ControleJobs ..> ObservadorExecucao : notifica progresso
 ControleJobs ..> Job : inicia e transiciona
-ConfiguracaoExecucao --> BackendExecucao : registra
+ConfiguracaoExecucao --> BackendExecucao : registra backends locais
+ConfiguracaoExecucao --> RegistroProvedores : configura modo remoto
 ConfiguracaoExecucao --> EstrategiaSelecao : configura
 ConfiguracaoExecucao --> ObservadorExecucao : registra
 PrimeiroCompativel ..|> EstrategiaSelecao
@@ -603,12 +689,12 @@ legend bottom
 |<#FFD4A8> Singleton | FacadeSingletonController | Limita a fachada a uma composição ativa por processo |
 |<#C6ECC1> Repository | RepositorioUsuarios, RepositorioEventosAcesso, RepositorioWorkflows, RepositorioJobs e coleções RAM/SQLite | Dá ao negócio contratos de persistência |
 |<#FFF0AF> Abstract Factory | FabricaRepositorios, FabricaRepositoriosRAM, FabricaRepositoriosSQLite, Repositorios | Cria a família RAM ou SQLite |
-|<#B2E8FF> Adapter | DiagnosticoRelatorios, AdapterLogging, BackendExecucao, BackendAer, BackendBraket e bibliotecas adaptadas | Traduz as chamadas de logging, Aer e Braket |
+|<#B2E8FF> Adapter | AdapterLogging, BackendAer, BackendBraket, ProvedorEmulado, ProvedorIBM e ProvedorBraket | Traduz chamadas de logging e execução para bibliotecas e serviços |
 |<#ACC5FE> Template Method | GeradorRelatorioAcessos, RelatorioHTML, RelatorioPDF | Agrega acessos e delega a renderização |
 |<#DDD6FE> Command | FacadeSingletonController, ComandoAplicacao e controles | Encapsula a chamada e os argumentos de cada controle |
 |<#F8C9E2> Memento | Workflow, MementoWorkflow, ColecaoWorkflowsRAM, ColecaoWorkflowsSQLite | Guarda a definição anterior para restaurá-la uma vez |
-|<#DDB98D> Strategy | ControleJobs, EstrategiaSelecao, PrimeiroCompativel, PreferirBackend | Escolhe um backend entre os compatíveis |
-|<#83DDD2> Observer | ControleJobs, ConfiguracaoExecucao, ObservadorExecucao e funções inscritas | Notifica funções inscritas sobre o progresso |
+|<#DDB98D> Strategy | Controles de jobs, EstrategiaSelecao, PrimeiroCompativel, PreferirBackend | Seleciona entre candidatos compatíveis |
+|<#83DDD2> Observer | Controles de jobs, ConfiguracaoExecucao, ObservadorExecucao e funções inscritas | Notifica funções inscritas sobre o progresso |
 |<#D3D8E3> State | Job, Estado, Pendente, EmExecucao, Concluido, Falhou, Interrompido | Aplica as transições e ações válidas no estado do job |
 endlegend
 @enduml
