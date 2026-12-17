@@ -29,6 +29,7 @@ simuladores = [
 
 [project.scripts]
 q-orc = "qorc.ui.cli:main"
+q-orc-emulador = "qorc_emulador.servico:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
