@@ -1,34 +1,42 @@
 @startuml
-title Implantação local da Sprint 6
+title q-orc · Implantação local e remota
 left to right direction
 
-actor "Pessoa" as Pessoa
+actor "Pessoa com conta" as Pessoa
 actor "Operador da instalação" as Operador
 
-node "Computador local" {
-    artifact "Terminal" as Terminal
-    node "Processo Python q-orc" {
-        component "CLI, fachada e controles" as App
-        component "Sessões e armazenamento RAM" as Memoria
-        component "Biblioteca SQLite e criptografia" as Persistencia
-        component "Renderizadores HTML e PDF\n(ReportLab no PDF)" as Relatorios
-        component "Qiskit Aer e Braket Local Simulator\n(bibliotecas opcionais)" as Simuladores
+node "Estação do cliente" {
+    artifact "ClienteQorc · SDK Python" as Cliente
+    artifact "ClienteEmulador · SDK Python" as ClienteEmulador
+    node "Processo local opcional" {
+        artifact "q-orc · CLI" as CLI
+        component "Fachada, negócio e\nsimuladores locais" as Local
+        database "RAM ou SQLite local" as BancoLocal
     }
-    artifact "Arquivo JSON da definição" as JSON
-    artifact "Documento de estatísticas\nHTML ou PDF" as Documento
-    database "Arquivo SQLite\ncontas, eventos, workflows, mementos,\njobs e verificador da chave" as Banco
-    artifact "<banco>.execucao.sqlite3\n(trava entre processos)" as Trava
 }
+node "Host · rede Docker Compose" {
+    node "api · q-orc-api" {
+        component "FastAPI, fachada,\ncontroles e adaptadores" as App
+    }
+    node "emulador · q-orc-emulador" {
+        component "FastAPI e fila de execução" as Emulador
+        component "Pool compartilhado de processos\nAer e Braket Local Simulator" as Pool
+    }
+    database "api-data\nSQLite do q-orc" as Banco
+    database "emulador-data\nSQLite do emulador" as BancoEmulador
+}
+cloud "IBM Quantum e Amazon Braket\n(ativação explícita)" as Nuvem
 
-Pessoa --> Terminal
-Terminal --> App : Entrada e saída
-Operador --> Terminal : Configura QORC_CHAVE_WORKFLOW
-App --> JSON : Lê na criação e atualização
-App --> Memoria : Usa sessões e modo RAM
-App --> Persistencia : Usa modo --sqlite
-Persistencia --> Banco : Lê e grava localmente
-Persistencia --> Trava : Coordena uma execução por banco
-App --> Relatorios : Solicita os bytes
-App --> Documento : Grava a exportação
-App --> Simuladores : Submete tarefas e coleta contagens\nquando iniciado com --simuladores
+Pessoa --> Cliente
+Pessoa --> CLI
+Operador --> ClienteEmulador : Consulta ou opera a frota
+CLI --> Local : Inicia composição local
+Local --> BancoLocal : Armazena localmente
+Cliente --> App : HTTP 127.0.0.1:8765 → :8000\nBearer de sessão
+ClienteEmulador --> Emulador : HTTP 127.0.0.1:8766 → :8001\nBearer do serviço
+App --> Banco : Lê e grava por volume
+App --> Emulador : HTTP pela rede Compose\nClienteEmulador
+Emulador --> BancoEmulador : Lê e grava por volume
+Emulador --> Pool : Despacha aos workers
+App --> Nuvem : SDKs e credenciais externas
 @enduml

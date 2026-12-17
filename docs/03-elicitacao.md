@@ -42,3 +42,7 @@ As fontes da disciplina definem o núcleo a especificar na primeira entrega. O e
 | P4 — Diferenças no resultado dos simuladores | [Visão geral, §2.3](01-visao.md#23-visão-geral-do-sistema) e [prototipação exploratória](03-elicitacao/anexos/prototipacao-exploratoria.md) |
 
 Os IDs apontam para as [especificações do q-orc](../openspec/specs/).
+
+## Apêndice da evolução remota
+
+A consulta técnica de 17/12/2026 (UTC) ampliou a análise documental para incluir orquestradores e SDKs de execução remota. Os achados sobre catálogo, submissão e recuperação por identificador fundamentam o problema P5 da visão. [Referências da orquestração remota](03-elicitacao/anexos/referencias-orquestracao-remota.md) · [Visão do sistema](01-visao.md#22-problemas-identificados)

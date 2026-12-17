@@ -39,10 +39,10 @@ A tabela cruza o cronograma da disciplina com o código, a documentação e a ve
 
 ## Reproduzir as verificações
 
-Instale as dependências de desenvolvimento e dos simuladores locais em um ambiente Python 3.12 ou posterior.
+Instale as dependências de desenvolvimento, HTTP, simuladores locais e SDKs de provedores em Python 3.12 ou posterior.
 
 ```sh
-python -m pip install '.[dev,simuladores]'
+python -m pip install '.[dev,http,simuladores,provedores]'
 python -m pytest
 python -m ruff check .
 python -m ruff format --check .
@@ -53,3 +53,19 @@ openspec list
 O [guia Python](09-guia-python.md) usa o pacote instalado para gerar um relatório adicional, restaurar um workflow e executar o mesmo circuito por Aer e Braket. Use os diagramas em PlantUML para conferir as classes e os contêineres do protótipo.
 
 Na conferência local do candidato `1.0.0`, passaram 463 testes, com cobertura de todas as linhas executáveis e todos os ramos medidos. O OpenSpec validou sete especificações, e os oito diagramas PlantUML foram renderizados. A instalação em ambiente limpo exercitou os dois simuladores, a recuperação de um job interrompido e a reabertura de bancos das versões anteriores.
+
+## Evolução remota
+
+O registro acima corresponde às entregas acadêmicas e à verificação do candidato `1.0.0`. A extensão remota acrescenta as capacidades abaixo. Os marcos e a aceitação das entregas seguem os registros associados ao cronograma. [Cronograma](00-entregas.md) · [Acompanhamento](https://github.com/itshardtobeadev/q-orc/issues/4)
+
+| Capacidade | Artefato | Verificação |
+|---|---|---|
+| Descobrir dispositivos, selecionar entre compatíveis e registrar resultados | [Contrato](../src/qorc/business/control/provedores.py), [orquestração](../src/qorc/business/control/jobs_remotos.py) e [exemplo de extensão](../examples/extensoes.py) | O exemplo exercita o registro de outro provedor, a seleção e a entrega de notificações pelos pontos de extensão. |
+| Usar API, SDK e frota emulada pela rede | [Compose](../compose.yaml), [SDK da aplicação](../src/qorc/cliente.py), [SDK do emulador](../src/qorc_emulador/cliente.py) e [demonstração](../examples/demonstracao.py) | A demonstração percorre as duas fronteiras HTTP e executa circuitos por Aer e Braket Local Simulator. |
+| Retomar execução remota em SQLite e proteger contra repetição da submissão | [ADR-0012](07-arquitetura/adr/0012-retomar-jobs-remotos.md) e [repositório SQLite](../src/qorc/infra/jobs_sqlite.py) | Cenários de conferência incluem reinício, reutilização do ID externo e submissão idempotente. |
+| SDKs e provedores reais | [IBM Quantum](../src/qorc/infra/provedores/ibm.py) e [Amazon Braket](../src/qorc/infra/provedores/braket.py) | Os cenários usam compilação local com os SDKs oficiais e substitutos controlados nos limites de rede. A execução física depende de credenciais e autorização de cobrança. |
+| Consistência dos diagramas e rastreabilidade | [Casos de uso](04-casos-de-uso/), [arquitetura](07-arquitetura/) e [tabela de padrões](08-projeto.md#3-padrões-de-projeto) | Diagramas PlantUML e referências aos 11 padrões com cores e participantes. |
+
+A demonstração percorreu serviços HTTP independentes com três dispositivos e preservou os resultados após reiniciar ambos os processos. O workflow Python também executa o perfil de demonstração com Docker Compose.
+
+A suíte da evolução passou em 515 testes. O relatório combinado cobriu 3.079 de 3.320 linhas e 706 de 826 ramos, com 91% no total. As linhas executáveis que permaneceram iguais à versão anterior seguiram cobertas. O Ruff passou, o OpenSpec validou sete especificações e os oito diagramas PlantUML foram renderizados.

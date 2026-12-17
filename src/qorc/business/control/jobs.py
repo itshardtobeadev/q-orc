@@ -17,6 +17,7 @@ class _FalhaBackend(RuntimeError):
 class AcessoJobs:
     consultar_workflow: object
     exigir_identidade: object
+    exigir_administrador: object | None = None
 
 
 class ControleJobs:
@@ -24,8 +25,25 @@ class ControleJobs:
         self._repositorio = repositorio
         self._acesso = acesso
         self._configuracao = configuracao
+        self._controle_remoto = None
+        if configuracao.provedores is not None:
+            from qorc.business.control.jobs_remotos import ControleJobsRemotos
 
-    def submeter_job(self, token, workflow_id):
+            self._controle_remoto = ControleJobsRemotos(
+                repositorio, acesso, configuracao
+            )
+
+    def iniciar(self):
+        if self._controle_remoto is not None:
+            self._controle_remoto.iniciar()
+
+    def parar(self):
+        if self._controle_remoto is not None:
+            self._controle_remoto.parar()
+
+    def submeter_job(self, token, workflow_id, chave=None):
+        if self._configuracao.provedores is not None:
+            return self._controle_remoto.submeter_job(token, workflow_id, chave)
         self._acesso.exigir_identidade(token)
         workflow = self._acesso.consultar_workflow(token, workflow_id)
         with self._repositorio.guardar_execucao(aguardar=True) as adquirido:
@@ -109,6 +127,7 @@ class ControleJobs:
             job = self._salvar(job.transicionar(EstadoJob.CONCLUIDO))
             self._notificar_terminal("job_concluido", job)
             return job
+
         except KeyboardInterrupt:
             job = self._salvar(
                 job.transicionar(EstadoJob.INTERROMPIDO, falha="execução interrompida")
@@ -120,6 +139,23 @@ class ControleJobs:
             self._notificar_terminal("job_falhou", job)
             return job
 
+    def listar_dispositivos(self, token):
+        self._acesso.exigir_identidade(token)
+        if self._configuracao.provedores is None:
+            return ()
+        dispositivos = self._configuracao.provedores.descobrir()
+        if not self._configuracao.permitir_fisicos:
+            dispositivos = tuple(d for d in dispositivos if d.tipo.value != "FISICO")
+        return dispositivos
+
+    def registrar_provedor(self, token, provedor):
+        if self._acesso.exigir_administrador is None:
+            raise RuntimeError("controle administrativo não configurado")
+        self._acesso.exigir_administrador(token)
+        if self._configuracao.provedores is None:
+            raise RuntimeError("provedores remotos não configurados")
+        return self._configuracao.provedores.registrar(provedor)
+
     def consultar_job(self, token, job_id):
         identidade = self._acesso.exigir_identidade(token)
         if not isinstance(job_id, str) or not job_id.strip():
@@ -129,10 +165,14 @@ class ControleJobs:
         except UnicodeEncodeError:
             raise JobIndisponivel("job indisponível") from None
         job = self._repositorio.buscar(identidade.id, job_id)
+        if self._controle_remoto is not None:
+            return job
         return self._recuperar_se_necessario(identidade.id, job)
 
     def listar_jobs(self, token):
         identidade = self._acesso.exigir_identidade(token)
+        if self._controle_remoto is not None:
+            return self._repositorio.listar(identidade.id)
         return tuple(
             self._recuperar_se_necessario(identidade.id, job)
             for job in self._repositorio.listar(identidade.id)

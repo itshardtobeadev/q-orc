@@ -1,18 +1,41 @@
 @startuml
-title q-orc · C4 nível 4 · Orquestração local
+title q-orc · C4 nível 4 · Orquestração local e remota
 skinparam shadowing false
 set separator none
 hide empty members
 
 package "Negócio · qorc.business.control" {
     class ControleJobs {
-        +submeter_job(token, workflow_id)
+        +submeter_job(token, workflow_id, chave)
+        +listar_dispositivos(token)
         +consultar_job(token, job_id)
         +listar_jobs(token)
     }
-    class ConfiguracaoExecucao
+    class ControleJobsRemotos {
+        +iniciar()
+        +parar()
+        +processar_pendentes()
+    }
+    class ConfiguracaoExecucao {
+        +backends
+        +provedores
+        +permitir_fisicos
+        +estrategia
+        +observadores
+    }
+    class RegistroProvedores
+    interface ProvedorExecucao #B2E8FF {
+        +id
+        +idempotente
+        +listar_dispositivos()
+        +compativel(dispositivo, tarefa)
+        +submeter(dispositivo, tarefa, chave): str
+        +consultar(execucao_id): ExecucaoRemota
+    }
+    class Dispositivo
+    class ExecucaoRemota
     interface EstrategiaSelecao #DDB98D {
-        +escolher(tarefa, backends)
+        +escolher(tarefa, candidatos)
     }
     class PrimeiroCompativel #DDB98D
     class PreferirBackend #DDB98D
@@ -58,7 +81,30 @@ package "Infraestrutura · qorc.infra.simuladores" {
     class BackendBraket #B2E8FF
 }
 
+package "Infraestrutura · qorc.infra.provedores" {
+    class ProvedorEmulado #B2E8FF
+    class ProvedorIBM #B2E8FF
+    class ProvedorBraket #B2E8FF
+}
+
+class ClienteEmulador #B2E8FF
+
 ControleJobs --> ConfiguracaoExecucao : recebe
+ControleJobs --> ControleJobsRemotos : delega no modo remoto
+ControleJobsRemotos --> RepositorioJobs : retoma o progresso
+ControleJobsRemotos ..> EstrategiaSelecao : escolhe dispositivo
+ControleJobsRemotos ..> ObservadorExecucao : notifica progresso
+ControleJobsRemotos ..> Job : registra transições
+ControleJobsRemotos --> RegistroProvedores : descobre e resolve alvo
+ControleJobsRemotos ..> ProvedorExecucao : submete e consulta
+ConfiguracaoExecucao --> RegistroProvedores : seleciona modo remoto
+RegistroProvedores o-- ProvedorExecucao
+ProvedorExecucao ..> Dispositivo : anuncia e valida
+ProvedorExecucao ..> ExecucaoRemota : consulta
+ProvedorEmulado ..|> ProvedorExecucao
+ProvedorIBM ..|> ProvedorExecucao
+ProvedorBraket ..|> ProvedorExecucao
+ProvedorEmulado --> ClienteEmulador : usa SDK HTTP
 ControleJobs ..> EstrategiaSelecao : passa candidatos compatíveis
 ControleJobs ..> ObservadorExecucao : publica progresso
 ControleJobs --> RepositorioJobs : grava e consulta por titular
@@ -80,10 +126,10 @@ Estado <|-- Interrompido
 
 legend bottom
 | Padrão | Finalidade |
-|<#DDB98D> Strategy | Escolhe um dos backends compatíveis |
+|<#DDB98D> Strategy | Seleciona um candidato compatível |
 |<#83DDD2> Observer | Notifica funções inscritas sobre o progresso |
 |<#D3D8E3> State | Aplica transições de ciclo de vida e registra resultados |
-|<#B2E8FF> Adapter | Unifica a submissão e a coleta em Aer e Braket |
+|<#B2E8FF> Adapter | Adapta simuladores locais e APIs de provedores |
 |<#C6ECC1> Repository | Grava o progresso e recupera os jobs do titular |
 endlegend
 @enduml

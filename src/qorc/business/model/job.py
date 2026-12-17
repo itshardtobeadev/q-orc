@@ -101,6 +101,7 @@ class TarefaEmExecucao:
     tarefa_id: str
     backend: str | None = None
     execucao_id: str | None = None
+    submissao_iniciada: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +157,9 @@ class Job:
     atualizado_em: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     revisao: int = 0
     tarefa_ativa: TarefaEmExecucao | None = None
+    chave_idempotencia: str | None = field(default=None, repr=False)
+    fingerprint: str | None = field(default=None, repr=False)
+    remoto: bool = field(default=False, repr=False)
 
     @property
     def proprietario_id(self):

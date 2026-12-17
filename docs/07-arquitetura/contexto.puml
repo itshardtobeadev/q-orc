@@ -10,9 +10,17 @@ skinparam rectangle {
 actor "Pessoa com conta\n[Pessoa]" as Titular
 actor "Administrador\n[Pessoa]" as Admin
 actor "Operador da instalação\n[Pessoa]" as Operador
-rectangle "q-orc\n[Sistema de software]\nGerencia contas e workflows quânticos,\nexecuta jobs locais e guarda resultados." as QORC
+rectangle "q-orc\n[Sistema de software]\nGerencia contas, workflows e jobs quânticos.\nSeleciona dispositivos e registra resultados." as QORC
+rectangle "Aplicação cliente\n[Sistema de software]\nUsa o SDK ClienteQorc." as Cliente #EEEEEE
+rectangle "Emulador de provedores\n[Sistema de software]\nExecuta circuitos em Aer ou Braket Local Simulator." as Emulador #EEEEEE
+rectangle "IBM Quantum e Amazon Braket\n[Sistemas externos opcionais]\nDescoberta e execução em dispositivos configurados." as Nuvem #EEEEEE
 
-Titular --> QORC : Entra, gerencia workflows próprios\ne submete, lista e consulta seus jobs
+Titular --> QORC : Usa CLI para seus workflows e jobs
+Titular --> Cliente : Usa workflows, jobs e catálogo
+Cliente --> QORC : API HTTP
 Admin --> QORC : Administra contas e\nexporta relatórios de acesso
-Operador --> QORC : Inicializa a primeira conta\ne configura a instalação
+Operador --> QORC : Inicializa a primeira conta\ne configura a composição
+Operador --> Emulador : Configura a frota simulada
+QORC --> Emulador : Descobre, submete e consulta\nvia SDK e HTTP
+QORC --> Nuvem : Usa SDKs oficiais\nquando configurados
 @enduml

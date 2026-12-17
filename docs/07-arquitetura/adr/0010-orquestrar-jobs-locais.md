@@ -31,3 +31,7 @@ Cada repositório serializa submissões. No SQLite, `guardar_execucao` usa uma t
 - A submissão local é síncrona. Cada resultado concluído e o estado terminal persistem conforme o armazenamento escolhido. A execução para na primeira falha. O controle registra interrupções capturadas ou recuperadas, preserva os resultados disponíveis e evita o reenvio automático de tarefas.
 - Os simuladores são dependências opcionais. Ambos podem ser usados no mesmo processo e seus resultados seguem a mesma ordem de bits.
 - O código dos plugins Python roda no processo da aplicação. A cópia da definição por job aumenta o volume do banco e depende da chave original para ser recuperada.
+
+## Evolução do modo remoto
+
+Este ADR registra o ciclo local síncrono. A composição com provedores usa os contratos e a recuperação dos ADRs seguintes. [ADR-0011](0011-isolar-provedores-e-fronteiras-http.md) · [ADR-0012](0012-retomar-jobs-remotos.md)

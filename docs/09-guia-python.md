@@ -197,3 +197,32 @@ Os observadores são chamados durante a submissão. Para iniciar outro job a par
 Os adapters locais expõem `capacidades.max_qubits`, `capacidades.max_shots` e `capacidades.portas`. A consulta permite verificar os limites da integração antes de enviar um programa. O motor ainda chama `compativel(tarefa)` para validar cada programa submetido.
 
 A plataforma exige sessão, escopa cada job pela conta titular, captura a versão imutável do workflow, ordena as tarefas, verifica a compatibilidade e aplica os estados e a persistência. Quando a execução de uma tarefa falha, a submissão devolve o job com estado `FALHOU` e preserva os resultados já gravados. Uma interrupção capturada pelo motor produz `INTERROMPIDO`. A próxima submissão cria outro job. [Ciclo de vida e persistência](07-arquitetura/adr/0010-orquestrar-jobs-locais.md)
+
+## Usar o q-orc por HTTP
+
+Suba a instalação de referência descrita no README. O SDK `qorc.cliente.ClienteQorc` recebe a URL da API do q-orc. Use `abrir_sessao(login, senha)` antes das operações protegidas. O cliente guarda o token de sessão e o envia ao q-orc. `listar_dispositivos()` consulta o catálogo da composição. `criar_workflow(definicao)` recebe um dicionário com o mesmo formato JSON da CLI. [Instalação](../README.md) · [Formato do workflow](06-interface/README.md#tl02--criar-workflow)
+
+`submeter_job(workflow_id, chave=chave)` retorna os dados do job, inclusive seu identificador. Use uma chave estável para repetir a mesma submissão. `consultar_job(job_id)` recupera o progresso e os resultados gravados. Use `aguardar_job(job_id, timeout=60, intervalo=0.5)` para consultar periodicamente até obter um estado terminal, com o tempo de espera em segundos. `listar_jobs()` devolve os jobs da conta autenticada. Os estados terminais do job são `CONCLUIDO`, `FALHOU` e `INTERROMPIDO`. [Demonstração executável](../examples/demonstracao.py)
+
+O SDK `qorc_emulador.ClienteEmulador` opera outra API. Use a URL do emulador e o token de serviço para consultar dispositivos, mudar a disponibilidade, enviar um programa diretamente ou recuperar uma execução remota. A chave da submissão é vinculada ao dispositivo e ao programa com seus shots. Passe a mesma chave nas repetições de uma mesma operação. O q-orc usa este mesmo SDK no adaptador `ProvedorEmulado`. [Fronteiras HTTP](07-arquitetura/adr/0011-isolar-provedores-e-fronteiras-http.md)
+
+## Registrar um provedor de execução
+
+Implemente `ProvedorExecucao`, em `qorc.business.control.provedores`. Registre a instância em `RegistroProvedores` e use `ConfiguracaoExecucao(provedores=registro, permitir_fisicos=False)` na chamada a `compor_orquestracao`. O controle resolve as integrações pelo registro. [Exemplo de extensão executável](../examples/extensoes.py)
+
+| Membro | O que fornecer |
+|---|---|
+| `id` | Identificador estável e exclusivo do provedor na composição. |
+| `idempotente` | `True` quando reenviar ao mesmo dispositivo com a mesma chave e o mesmo conteúdo garante recuperar a submissão original. |
+| `listar_dispositivos()` | Tupla de `Dispositivo` com ID local, `provedor_id`, tipo, qubits, `min_shots`, `max_shots`, portas, disponibilidade e carga pendente. O nome composto é `provedor_id/id`. |
+| `compativel(dispositivo, tarefa)` | Validação das capacidades e do subconjunto de operações que o adaptador consegue executar. |
+| `submeter(dispositivo, tarefa, chave)` | ID estável que `consultar` pode usar para recuperar a execução. |
+| `consultar(execucao_id)` | `ExecucaoRemota` com o estado remoto e, se concluída com sucesso, os pares de bitstring e quantidade. |
+
+As contagens seguem a ordem `c[n-1] … c[0]` do registrador clássico. O adaptador traduz as convenções específicas do serviço. O controle grava as contagens em `ResultadoTarefa`, junto à tarefa, aos shots, ao nome composto do dispositivo e ao ID da execução. Distinga problemas temporários de comunicação de recusas definitivas. Use `FalhaComunicacao` para falha temporária e `ExecucaoRecusada` para rejeição definitiva.
+
+O controle chama `EstrategiaSelecao.escolher(tarefa, dispositivos)` no modo remoto, passando os objetos `Dispositivo` elegíveis. Devolva um dos objetos recebidos. Use `dispositivo.id` para o ID local e `dispositivo.nome` para o ID composto. Em `ConfiguracaoExecucao.observadores`, registre as funções que o controle deve chamar com eventos de progresso. No processamento remoto, as notificações podem ocorrer fora da chamada que criou o job. Consulte o repositório por meio da fachada ou da API para obter o estado persistido. [Padrões de projeto](08-projeto.md#3-padrões-de-projeto)
+
+A API usa `QORC_INTERVALO_POLL` para o intervalo de acompanhamento, com padrão de 1 segundo, e `QORC_TIMEOUT_EXECUCAO` para o limite de espera do controle, com padrão de 900 segundos. Na composição Python, use os campos `intervalo` e `timeout` de `ConfiguracaoExecucao`. O timeout do SDK controla a espera do cliente. Quando o q-orc registra uma interrupção por expiração, a interrupção pertence ao job local e a execução externa pode continuar.
+
+Os adaptadores reais são opcionais. A configuração de referência usa `QORC_HABILITAR_IBM=1` para registrar IBM Quantum e `QORC_BRAKET_DISPOSITIVOS` com um objeto JSON de aliases e ARNs para registrar Amazon Braket. Os SDKs obtêm credenciais de seus mecanismos próprios. Para selecionar dispositivos físicos, a instalação precisa habilitar explicitamente `QORC_PERMITIR_FISICOS=1`. A demonstração com o emulador usa apenas o token do serviço local. [Referências dos SDKs oficiais](03-elicitacao/anexos/referencias-orquestracao-remota.md)

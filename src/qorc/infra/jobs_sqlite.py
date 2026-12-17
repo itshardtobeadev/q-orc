@@ -29,8 +29,22 @@ class ColecaoJobsSQLite:
             with closing(sqlite3.connect(self._caminho)) as db:
                 db.execute("PRAGMA foreign_keys=ON")
                 db.execute(
-                    "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, proprietario_id TEXT NOT NULL REFERENCES usuarios(id), revisao INTEGER NOT NULL, envelope BLOB NOT NULL)"
+                    "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, proprietario_id TEXT NOT NULL REFERENCES usuarios(id), revisao INTEGER NOT NULL, envelope BLOB NOT NULL, remoto INTEGER NOT NULL DEFAULT 0, pendente_remoto INTEGER NOT NULL DEFAULT 0)"
                 )
+                db.execute("BEGIN IMMEDIATE")
+                colunas = {r[1] for r in db.execute("PRAGMA table_info(jobs)")}
+                if "remoto" not in colunas:
+                    db.execute(
+                        "ALTER TABLE jobs ADD COLUMN remoto INTEGER NOT NULL DEFAULT 0"
+                    )
+                if "pendente_remoto" not in colunas:
+                    db.execute(
+                        "ALTER TABLE jobs ADD COLUMN pendente_remoto INTEGER NOT NULL DEFAULT 0"
+                    )
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_jobs_remotos_pendentes ON jobs(pendente_remoto, id)"
+                )
+                db.commit()
                 db.execute(
                     "CREATE TABLE IF NOT EXISTS verificador_workflows (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), valor BLOB NOT NULL)"
                 )
@@ -92,10 +106,14 @@ class ColecaoJobsSQLite:
                     "tarefa_id": job.tarefa_ativa.tarefa_id,
                     "backend": job.tarefa_ativa.backend,
                     "execucao_id": job.tarefa_ativa.execucao_id,
+                    "submissao_iniciada": job.tarefa_ativa.submissao_iniciada,
                 }
                 if job.tarefa_ativa is not None
                 else None
             ),
+            "chave_idempotencia": job.chave_idempotencia,
+            "fingerprint": job.fingerprint,
+            "remoto": job.remoto,
         }
         return self._codificador._cifrar(
             json.dumps(obj, separators=(",", ":")).encode(),
@@ -131,6 +149,7 @@ class ColecaoJobsSQLite:
                     ativa_json["tarefa_id"],
                     ativa_json.get("backend"),
                     ativa_json.get("execucao_id"),
+                    ativa_json.get("submissao_iniciada", False),
                 )
                 if ativa_json is not None
                 else None
@@ -145,6 +164,9 @@ class ColecaoJobsSQLite:
                 atualizado_em=datetime.fromisoformat(obj["atualizado_em"]),
                 revisao=rev,
                 tarefa_ativa=tarefa_ativa,
+                chave_idempotencia=obj.get("chave_idempotencia"),
+                fingerprint=obj.get("fingerprint"),
+                remoto=obj.get("remoto", False),
             )
         except Exception as erro:
             if isinstance(erro, FalhaArmazenamento):
@@ -159,8 +181,18 @@ class ColecaoJobsSQLite:
                 db.execute("BEGIN IMMEDIATE")
                 validar_verificador(db, self._codificador, criar=True)
                 cur = db.execute(
-                    "INSERT INTO jobs VALUES(?,?,?,?)",
-                    (job.id, job.proprietario_id, job.revisao, self._encode(job)),
+                    "INSERT INTO jobs(id,proprietario_id,revisao,envelope,remoto,pendente_remoto) VALUES(?,?,?,?,?,?)",
+                    (
+                        job.id,
+                        job.proprietario_id,
+                        job.revisao,
+                        self._encode(job),
+                        int(job.remoto),
+                        int(
+                            job.remoto
+                            and job.estado.nome in ("PENDENTE", "EM_EXECUCAO")
+                        ),
+                    ),
                 )
                 if cur.rowcount != 1:
                     raise FalhaArmazenamento("falha no armazenamento")
@@ -185,10 +217,14 @@ class ColecaoJobsSQLite:
                     raise ConflitoRevisaoJob("revisão do job desatualizada")
                 self._decode(job.proprietario_id, job.id, *linha)
                 cur = db.execute(
-                    "UPDATE jobs SET revisao=?, envelope=? WHERE id=? AND proprietario_id=? AND revisao=?",
+                    "UPDATE jobs SET revisao=?, envelope=?, pendente_remoto=? WHERE id=? AND proprietario_id=? AND revisao=?",
                     (
                         job.revisao,
                         self._encode(job),
+                        int(
+                            job.remoto
+                            and job.estado.nome in ("PENDENTE", "EM_EXECUCAO")
+                        ),
                         job.id,
                         job.proprietario_id,
                         job.revisao - 1,
@@ -226,6 +262,26 @@ class ColecaoJobsSQLite:
         except sqlite3.Error as erro:
             raise FalhaArmazenamento("falha no armazenamento") from erro
         return tuple(self._decode(proprietario_id, *row) for row in rows)
+
+    def listar_pendentes(self):
+        self._codificador.exigir_chave()
+        try:
+            with closing(self._conectar_existente()) as db:
+                rows = db.execute(
+                    "SELECT id,proprietario_id,revisao,envelope FROM jobs WHERE pendente_remoto=1 ORDER BY rowid"
+                ).fetchall()
+        except sqlite3.Error as erro:
+            raise FalhaArmazenamento("falha no armazenamento") from erro
+        jobs = []
+        for job_id, owner, rev, envelope in rows:
+            try:
+                job = self._decode(owner, job_id, rev, envelope)
+            except FalhaArmazenamento:
+                # Registros legados ou terminais corrompidos não bloqueiam a fila.
+                continue
+            if job.estado.nome in ("PENDENTE", "EM_EXECUCAO"):
+                jobs.append(job)
+        return tuple(jobs)
 
 
 def _sqlite_ocupado(erro):

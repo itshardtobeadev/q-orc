@@ -47,11 +47,24 @@ class FacadeSingletonController:
         if not self._lock_composicao.acquire(blocking=False):
             raise RuntimeError("já existe uma composição ativa")
         self._ativa = True
+        try:
+            iniciar = getattr(self._controle_jobs, "iniciar", None)
+            if iniciar is not None:
+                iniciar()
+        except BaseException:
+            self._ativa = False
+            self._lock_composicao.release()
+            raise
         return self
 
     def __exit__(self, *_args):
-        self._ativa = False
-        self._lock_composicao.release()
+        parar = getattr(self._controle_jobs, "parar", None)
+        try:
+            if parar is not None:
+                parar()
+        finally:
+            self._ativa = False
+            self._lock_composicao.release()
 
     def _exigir_ativa(self):
         if not self._ativa:
@@ -141,9 +154,17 @@ class FacadeSingletonController:
             raise RuntimeError("jobs não configurados")
         return self._controle_jobs
 
-    def submeter_job(self, token, workflow_id):
+    def submeter_job(self, token, workflow_id, chave=None):
         return self._despachar(
-            self._controle_de_jobs(), "submeter_job", token, workflow_id
+            self._controle_de_jobs(), "submeter_job", token, workflow_id, chave
+        )
+
+    def listar_dispositivos(self, token):
+        return self._despachar(self._controle_de_jobs(), "listar_dispositivos", token)
+
+    def registrar_provedor(self, token, provedor):
+        return self._despachar(
+            self._controle_de_jobs(), "registrar_provedor", token, provedor
         )
 
     def consultar_job(self, token, job_id):
